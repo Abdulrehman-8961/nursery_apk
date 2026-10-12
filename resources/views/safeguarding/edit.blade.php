@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@section('page_heading','Edit Safeguarding Concern')
+@section('content')<div class="container"><div class="page-hero"><div><span class="hero-tag">Safeguarding</span><h1 class="display-6 fw-bold mb-2">Edit concern #{{ $concern->id }}</h1></div><a class="btn btn-outline-secondary" href="{{ route('safeguarding.concerns.index') }}">Back</a></div><div class="section-card"><form method="POST" action="{{ route('safeguarding.concerns.update',$concern) }}">@csrf @method('PUT') @include('safeguarding._form')<button class="btn btn-primary mt-3">Save changes</button></form></div></div>@endsection

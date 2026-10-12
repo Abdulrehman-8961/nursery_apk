@@ -1,0 +1,13 @@
+@extends('layouts.app')
+
+@section('page_heading', 'Edit policy')
+
+@section('content')
+<div class="container" style="max-width:1000px">
+    <div class="page-hero"><div><span class="hero-tag">Policy version {{ $policy->version }}</span><h1 class="display-6 fw-bold mb-2">Edit {{ $policy->title }}</h1><p class="text-muted mb-0">Saving a changed policy archives version {{ $policy->version }} and creates the next version.</p></div><a class="btn btn-outline-secondary" href="{{ route('compliance.policies.show', $policy) }}">Cancel</a></div>
+    @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+    <form method="POST" action="{{ route('compliance.policies.update', $policy) }}" class="section-card">@csrf @method('PUT')
+        <div class="row g-3"><div class="col-12"><label class="form-label">Policy name</label><input class="form-control" name="title" value="{{ old('title', $policy->title) }}" required></div><div class="col-12"><label class="form-label">Policy content</label><textarea class="form-control font-monospace" rows="24" name="content_text" required>{{ old('content_text', data_get($policy->content, 'text')) }}</textarea><div class="form-text">Keep section titles on their own line. Start checklist/bullet lines with “- ”.</div></div><div class="col-md-4"><label class="form-label">Effective date</label><input type="date" class="form-control" name="effective_date" value="{{ old('effective_date', $policy->effective_date?->toDateString()) }}" required></div><div class="col-md-4"><label class="form-label">Next review</label><input type="date" class="form-control" name="next_review_at" value="{{ old('next_review_at', $policy->next_review_at?->toDateString()) }}" required></div><div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status">@foreach(['current','draft','archived'] as $status)<option value="{{ $status }}" @selected(old('status', $policy->status)===$status)>{{ ucfirst($status) }}</option>@endforeach</select></div><div class="col-12"><label class="form-label">What changed?</label><textarea class="form-control" rows="3" name="change_summary" required>{{ old('change_summary') }}</textarea></div><div class="col-12"><input type="hidden" name="is_applicable" value="0"><label class="form-check"><input class="form-check-input" type="checkbox" name="is_applicable" value="1" @checked(old('is_applicable', $policy->is_applicable))><span class="form-check-label">Applies to this setting</span></label></div><div class="col-12 d-flex justify-content-end"><button class="btn btn-primary">Save as new version</button></div></div>
+    </form>
+</div>
+@endsection

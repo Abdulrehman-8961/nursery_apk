@@ -1,0 +1,74 @@
+﻿<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cardGrad" x1="18" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B6F6A"/>
+      <stop offset="100%" stop-color="#155F5B"/>
+    </linearGradient>
+
+    <filter id="shadow" x="8" y="10" width="112" height="112" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1B6F6A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="64" cy="106" rx="30" ry="8" fill="#1B6F6A" opacity="0.12"/>
+
+  <g filter="url(#shadow)">
+    <!-- outer card -->
+    <rect x="18" y="22" width="92" height="84" rx="18" fill="url(#cardGrad)"/>
+
+    <!-- inner photo surface -->
+    <rect x="26" y="30" width="76" height="68" rx="14" fill="white" fill-opacity="0.98"/>
+
+    <!-- photo sky panel -->
+    <rect x="34" y="38" width="60" height="34" rx="10" fill="#1B6F6A" opacity="0.08"/>
+
+    <!-- sun -->
+    <circle cx="81" cy="48" r="6" fill="#1B6F6A" opacity="0.22"/>
+
+    <!-- mountains -->
+    <path
+      d="M36 74
+         L49 59.5
+         C51 57.2 53.8 57.2 55.8 59.5
+         L63.2 68
+         L69 62
+         C71.1 59.8 74 59.8 76.1 62
+         L87 74
+         Z"
+      fill="#1B6F6A"
+      opacity="0.18"
+    />
+
+    <path
+      d="M43 74
+         L57 63.5
+         C58.5 62.3 60.4 62.3 61.9 63.5
+         L71 70.5
+         L76.5 66
+         C78.1 64.7 80.2 64.8 81.7 66.2
+         L91 74
+         Z"
+      fill="#1B6F6A"
+      opacity="0.28"
+    />
+
+    <!-- bottom caption rail -->
+    <rect x="34" y="79" width="38" height="5" rx="2.5" fill="#1B6F6A" opacity="0.16"/>
+    <rect x="34" y="87" width="26" height="4" rx="2" fill="#1B6F6A" opacity="0.1"/>
+
+    <!-- upload badge -->
+    <g>
+      <circle cx="82" cy="82" r="16" fill="#1B6F6A"/>
+      <circle cx="82" cy="82" r="12.5" fill="white" fill-opacity="0.96"/>
+      <path d="M82 89V74" stroke="#1B6F6A" stroke-width="4" stroke-linecap="round"/>
+      <path d="M74.5 80.5L82 73L89.5 80.5" stroke="#1B6F6A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M75.5 91H88.5" stroke="#1B6F6A" stroke-width="3" stroke-linecap="round" opacity="0.3"/>
+    </g>
+
+    <!-- highlight -->
+    <path d="M30 35C34 31.8 39 30 44.5 30" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.24"/>
+
+    <!-- sparkle -->
+    <path d="M97 28L99 32L103 34L99 36L97 40L95 36L91 34L95 32L97 28Z" fill="white" opacity="0.82"/>
+  </g>
+</svg>

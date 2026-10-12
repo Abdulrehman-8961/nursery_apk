@@ -1,0 +1,5 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- NF-UI-012: Premium duotone icon -->
+  <rect x="6" y="4" width="4" height="16" rx="2" fill="#1b6f6a"/>
+  <path fill="#f6f1ea" d="M10 7h4v2h-4zm0 4h4v2h-4zm0 4h4v2h-4z"/>
+</svg>

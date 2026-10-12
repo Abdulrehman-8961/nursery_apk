@@ -1,0 +1,9 @@
+@extends('layouts.app')
+
+@section('page_heading', 'Start risk assessment')
+
+@section('content')
+<div class="container" style="max-width:850px"><div class="page-hero"><div><span class="hero-tag">New assessment</span><h1 class="display-6 fw-bold mb-2">{{ $frequency === 'additional' ? 'Additional risk assessment' : $template['title'] }}</h1><p class="text-muted mb-0">A dated draft will be created from the selected template.</p></div><a class="btn btn-outline-secondary" href="{{ route('compliance.risk-assessments.index') }}">Cancel</a></div>
+@if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+<form method="POST" action="{{ route('compliance.risk-assessments.store') }}" class="section-card">@csrf<input type="hidden" name="frequency" value="{{ $frequency }}"><div class="row g-3"><div class="col-md-6"><label class="form-label">Assessment date</label><input type="date" class="form-control" name="assessed_on" value="{{ old('assessed_on', today()->toDateString()) }}" required></div>@if($frequency==='additional')<div class="col-md-6"><label class="form-label">Trigger/type</label><select class="form-select" name="additional_type" required><option value="">Select…</option>@foreach($additionalGroups as $group)<optgroup label="{{ $group['label'] }}">@foreach($group['types'] as $key=>$label)<option value="{{ $key }}" @selected(old('additional_type')===$key)>{{ $label }}</option>@endforeach</optgroup>@endforeach</select></div>@endif<div class="col-12"><label class="form-label">Context / child / area (optional)</label><input class="form-control" name="context" value="{{ old('context') }}" placeholder="For example: Baby room, garden, or child name"></div><div class="col-12 d-flex justify-content-end"><button class="btn btn-primary">Create checklist</button></div></div></form></div>
+@endsection

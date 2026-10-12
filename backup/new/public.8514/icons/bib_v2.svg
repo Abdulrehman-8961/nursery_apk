@@ -1,0 +1,80 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bottleGrad" x1="64" y1="18" x2="64" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B6F6A"/>
+      <stop offset="100%" stop-color="#145954"/>
+    </linearGradient>
+
+    <filter id="shadow" x="10" y="8" width="108" height="114" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1B6F6A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse cx="64" cy="108" rx="22" ry="7" fill="#1B6F6A" opacity="0.12"/>
+
+  <g filter="url(#shadow)">
+    <!-- bottle body -->
+    <path d="M50 24
+             C50 20.686 52.686 18 56 18H72C75.314 18 78 20.686 78 24V34.5
+             C78 37.2 79.12 39.78 81.09 41.66
+             C87.14 47.42 91 56.18 91 65.85V89
+             C91 98.941 82.941 107 73 107H55
+             C45.059 107 37 98.941 37 89V65.85
+             C37 56.18 40.86 47.42 46.91 41.66
+             C48.88 39.78 50 37.2 50 34.5V24Z"
+          fill="url(#bottleGrad)"/>
+
+    <!-- inner label plate -->
+    <path d="M47 58
+             C47 54.686 49.686 52 53 52H75
+             C78.314 52 81 54.686 81 58V79
+             C81 82.314 78.314 85 75 85H53
+             C49.686 85 47 82.314 47 79V58Z"
+          fill="white" fill-opacity="0.95"/>
+
+    <!-- liquid wave / crafted detail -->
+    <path d="M47 66.5
+             C52 63.5 56 70 61 67.8
+             C66 65.6 69 61.8 74 64.3
+             C77 65.8 79 66.4 81 65.8V79
+             C81 82.314 78.314 85 75 85H53
+             C49.686 85 47 82.314 47 79V66.5Z"
+          fill="#1B6F6A" opacity="0.12"/>
+
+    <!-- neck ring -->
+    <rect x="50" y="28" width="28" height="7" rx="3.5" fill="white" opacity="0.18"/>
+
+    <!-- cap -->
+    <path d="M54 16
+             C54 13.791 55.791 12 58 12H70
+             C72.209 12 74 13.791 74 16V21
+             H54V16Z"
+          fill="white"/>
+
+    <!-- cap top line -->
+    <path d="M58 16H70" stroke="#1B6F6A" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
+
+    <!-- body highlight -->
+    <path d="M55 24
+             V34
+             C55 40 51 44 47.8 48.2
+             C43.8 53.5 41.5 59.4 41.5 67"
+          stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.28"/>
+
+    <!-- tiny crafted sparkle -->
+    <path d="M92 34L94 38L98 40L94 42L92 46L90 42L86 40L90 38L92 34Z"
+          fill="white" opacity="0.8"/>
+
+    <!-- subtle emblem on label -->
+    <path d="M58 61.5
+             C58 59.567 59.567 58 61.5 58H66.5
+             C68.433 58 70 59.567 70 61.5
+             C70 63.433 68.433 65 66.5 65H61.5
+             C59.567 65 58 63.433 58 61.5Z"
+          fill="#1B6F6A" opacity="0.9"/>
+
+    <path d="M54.5 73H73.5" stroke="#1B6F6A" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+    <path d="M57.5 78H69.5" stroke="#1B6F6A" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  </g>
+</svg>
