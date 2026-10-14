@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/utils/formatters.dart';
+import '../../core/utils/json.dart';
+import '../../providers/paged_list_controller.dart';
+import '../../services/operations_service.dart';
+import '../../widgets/common.dart';
+import '../../widgets/paged_list_view.dart';
+
+/// Read-only compliance evidence (edited on the website).
+class ComplianceScreen extends StatelessWidget {
+  const ComplianceScreen({super.key});
+
+  static const resources = [
+    ('policies', 'Policies', Icons.policy_outlined),
+    ('risk-assessments', 'Risk assessments', Icons.fact_check_outlined),
+    ('safeguarding-concerns', 'Safeguarding', Icons.shield_outlined),
+    ('fire-drills', 'Fire drills', Icons.local_fire_department_outlined),
+    ('fire-risk-assessments', 'Fire risk', Icons.fire_extinguisher_outlined),
+    ('outings', 'Outings', Icons.directions_bus_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Compliance')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('These records are view-only in the app. Create and edit them on the website.')),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...resources.map(
+            (r) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: CircleAvatar(child: Icon(r.$3)),
+                title: Text(r.$2),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ComplianceListScreen(resource: r.$1, title: r.$2, icon: r.$3),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ComplianceListScreen extends StatefulWidget {
+  const ComplianceListScreen({super.key, required this.resource, required this.title, required this.icon});
+
+  final String resource;
+  final String title;
+  final IconData icon;
+
+  @override
+  State<ComplianceListScreen> createState() => _ComplianceListScreenState();
+}
+
+class _ComplianceListScreenState extends State<ComplianceListScreen> {
+  late final PagedListController<Map<String, dynamic>> _list = PagedListController<Map<String, dynamic>>(
+    (page) => context.read<OperationsService>().compliance(widget.resource, page: page),
+  )..refresh();
+
+  @override
+  void dispose() {
+    _list.dispose();
+    super.dispose();
+  }
+
+  static String _title(Map<String, dynamic> r) =>
+      asString(r['title']) ?? asString(r['concern_type']) ?? asString(r['location']) ?? 'Record #${r['id']}';
+
+  static String _subtitle(Map<String, dynamic> r) {
+    final date =
+        asDate(r['drill_date']) ??
+        asDate(r['outing_date']) ??
+        asDate(r['assessed_on']) ??
+        asDate(r['assessment_date']) ??
+        asDate(r['occurred_at']) ??
+        asDate(r['next_review_at']);
+    return [
+      if (date != null) Fmt.date(date),
+      if (asString(r['status']) != null) Fmt.humanize(asString(r['status'])!),
+      if (asString(r['category']) != null) Fmt.humanize(asString(r['category'])!),
+    ].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: PagedListView<Map<String, dynamic>>(
+        controller: _list,
+        emptyIcon: widget.icon,
+        emptyMessage: 'No ${widget.title.toLowerCase()} recorded',
+        itemBuilder: (context, r) => Card(
+          child: ListTile(
+            leading: CircleAvatar(child: Icon(widget.icon, size: 20)),
+            title: Text(_title(r)),
+            subtitle: Text(_subtitle(r)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => _RecordDetail(title: _title(r), record: r),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordDetail extends StatelessWidget {
+  const _RecordDetail({required this.title, required this.record});
+
+  final String title;
+  final Map<String, dynamic> record;
+
+  String? _value(dynamic v) {
+    if (v == null) return null;
+    if (v is bool) return v ? 'Yes' : 'No';
+    if (v is List) return v.isEmpty ? null : v.map((e) => e is Map ? e.values.join(' ') : e.toString()).join('\n');
+    if (v is Map) return v.isEmpty ? null : v.entries.map((e) => '${Fmt.humanize(e.key.toString())}: ${e.value}').join('\n');
+    final date = v is String && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(v) ? DateTime.tryParse(v) : null;
+    if (date != null) return v.length > 10 ? Fmt.dateTime(date.toLocal()) : Fmt.date(date);
+    return v.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const hidden = {'id', 'slug', 'created_by', 'updated_by', 'recorded_by', 'reported_by', 'content'};
+    final content = asString(record['content']);
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          InfoCard(
+            children: [
+              for (final e in record.entries)
+                if (!hidden.contains(e.key)) InfoRow(Fmt.humanize(e.key), _value(e.value)),
+            ],
+          ),
+          if (content != null) ...[
+            const SectionHeader('Content'),
+            InfoCard(children: [Text(content.replaceAll(RegExp(r'<[^>]*>'), ''))]),
+          ],
+        ],
+      ),
+    );
+  }
+}

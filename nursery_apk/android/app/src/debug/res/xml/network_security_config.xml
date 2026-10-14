@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only: allow plain HTTP to any host so the app can reach a local
+  WAMP server from the emulator (10.0.2.2) or a phone on the same Wi-Fi (192.168.x.x).
+  Release builds use src/main/res/xml/network_security_config.xml (HTTPS only).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
