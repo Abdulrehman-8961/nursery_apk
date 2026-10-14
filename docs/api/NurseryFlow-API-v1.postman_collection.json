@@ -1,0 +1,3052 @@
+{
+    "info": {
+        "name": "NurseryFlow API v1",
+        "description": "Mobile API for NurseryFlow.\n\n1. Set `base_url` (local WAMP: http://localhost/laravel/nursery/api/v1, production: https://nurseryflow.org/api/v1).\n2. Run Auth > Login: the token is saved to `token` automatically.\n3. Every response uses { success, message, data, errors }.\n\nFile uploads: use multipart form-data; for updates send POST with `_method=PUT`.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+            {
+                "key": "token",
+                "value": "{{token}}",
+                "type": "string"
+            }
+        ]
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost/laravel/nursery/api/v1"
+        },
+        {
+            "key": "token",
+            "value": ""
+        }
+    ],
+    "item": [
+        {
+            "name": "Auth",
+            "item": [
+                {
+                    "name": "Login",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/login",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "description": "`email`*, `password`*, `device_name`\n\nReturns `data.token`. Only nursery owners and staff can log in. Throttled (10/min per IP).",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"owner@example.com\",\n    \"password\": \"password123\",\n    \"device_name\": \"Pixel 8\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "if (body.success && body.data && body.data.token) {",
+                                    "    pm.collectionVariables.set('token', body.data.token);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Register nursery owner",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "`name`*, `email`*, `password`*, `password_confirmation`*, `nursery_name`*, `phone`, `city`, `country`, `timezone`, `device_name`\n\nSends the verification email. Until verified, protected endpoints return 403 `email_unverified`.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Jane Owner\",\n    \"email\": \"jane@example.com\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\",\n    \"nursery_name\": \"Sunny Days\",\n    \"phone\": \"01234 567890\",\n    \"city\": \"London\",\n    \"country\": \"United Kingdom\",\n    \"timezone\": \"Europe/London\",\n    \"device_name\": \"Pixel 8\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "if (body.success && body.data && body.data.token) {",
+                                    "    pm.collectionVariables.set('token', body.data.token);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Forgot password",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/forgot-password",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "forgot-password"
+                            ]
+                        },
+                        "description": "`email`*\n\nAlways answers the same message; the reset itself happens on the website link.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"owner@example.com\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Me",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "me"
+                            ]
+                        },
+                        "description": "-\n\nUser, nursery and role permissions. Works before email verification."
+                    }
+                },
+                {
+                    "name": "Resend verification email",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/email/resend",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "email",
+                                "resend"
+                            ]
+                        },
+                        "description": "-\n\nThrottled 6/min."
+                    }
+                },
+                {
+                    "name": "Logout",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/logout",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "logout"
+                            ]
+                        },
+                        "description": "`device_token`\n\nRevokes the current token (and the push token if sent).",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"device_token\": \"fcm-token-optional\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Logout all devices",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/logout-all",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "logout-all"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Register push device",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/devices",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "devices"
+                            ]
+                        },
+                        "description": "`token`*, `platform` (android|ios|web), `device_name`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"token\": \"fcm-registration-token\",\n    \"platform\": \"android\",\n    \"device_name\": \"Pixel 8\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Remove push device",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/devices",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "devices"
+                            ]
+                        },
+                        "description": "`token`*",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"token\": \"fcm-registration-token\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Profile",
+            "item": [
+                {
+                    "name": "Get profile",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Update profile (multipart)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "profile"
+                            ]
+                        },
+                        "description": "`name`, `email`, `password` + `password_confirmation` + `current_password`, `profile_image` (file)\n\nSend as POST with `_method=PUT` when uploading a file. Plain JSON `PUT /profile` also works.",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "_method",
+                                    "value": "PUT",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "name",
+                                    "value": "Jane Owner",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "email",
+                                    "value": "jane@example.com",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "current_password",
+                                    "value": "",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "password",
+                                    "value": "",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "password_confirmation",
+                                    "value": "",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "profile_image",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Dashboard",
+            "item": [
+                {
+                    "name": "Bootstrap (app launch)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bootstrap",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bootstrap"
+                            ]
+                        },
+                        "description": "-\n\nnursery + home + sections + log module definitions in one call."
+                    }
+                },
+                {
+                    "name": "Home dashboard",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/home?date=2026-10-13&room_id=",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "home"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "room_id",
+                                    "value": "",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "query: `date` (Y-m-d), `room_id`\n\nCounts, rooms, room stats, children with signed-in/sleeping status, feed, reminders, quick actions."
+                    }
+                },
+                {
+                    "name": "Nursery details",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/nursery",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "nursery"
+                            ]
+                        },
+                        "description": "-\n\nOwners also receive `billing`."
+                    }
+                },
+                {
+                    "name": "Operations overview",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/operations",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "operations"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Sections",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/sections",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "sections"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Section overview",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/sections/children",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "sections",
+                                "children"
+                            ]
+                        },
+                        "description": "path: `section` = children|staff|curriculum|tracking|compliance|ofsted-ready|outings|stock|finance|reports|settings"
+                    }
+                },
+                {
+                    "name": "Info page",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/pages/safeguarding",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "pages",
+                                "safeguarding"
+                            ]
+                        },
+                        "description": "path: `page` (e.g. safeguarding, fire-plan, medical-events)"
+                    }
+                },
+                {
+                    "name": "Child records section",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/child-records/children",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "child-records",
+                                "children"
+                            ]
+                        },
+                        "description": "path: `section` = all-about-me|contracts|consent-permissions|medical|documents|required-id|funding-codes|learning-journey"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Rooms",
+            "item": [
+                {
+                    "name": "List rooms",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/rooms?include_hidden=0",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "rooms"
+                            ],
+                            "query": [
+                                {
+                                    "key": "include_hidden",
+                                    "value": "0",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `include_hidden` (1 to include hidden rooms)"
+                    }
+                },
+                {
+                    "name": "Show room",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/rooms/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "rooms",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Create room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/rooms",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "rooms"
+                            ]
+                        },
+                        "description": "`name`*, `is_visible`, `capacity`, `age_group`, `short_description`, `notes`, `ratio_type` (by_time|without_time), `ratio_teachers`, `ratio_children`, `ratio_time_from`, `ratio_time_to`, `ratio_time_teachers`, `ratio_time_children`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Sunflower Room\",\n    \"capacity\": 12,\n    \"age_group\": \"2-3 years\",\n    \"short_description\": \"Toddlers\",\n    \"is_visible\": true,\n    \"ratio_type\": \"without_time\",\n    \"ratio_teachers\": 1,\n    \"ratio_children\": 4\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update room",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/rooms/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "rooms",
+                                "1"
+                            ]
+                        },
+                        "description": "any create field; omitted fields are kept\n\nNo delete endpoint (the website has none): hide a room with `is_visible=false`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"capacity\": 14\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Children",
+            "item": [
+                {
+                    "name": "List children",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children?search=&room_id=&page=1&per_page=50",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children"
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "room_id",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "50",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `search`, `room_id`, `page`, `per_page` (max 100)"
+                    }
+                },
+                {
+                    "name": "Show child (full profile)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children",
+                                "1"
+                            ]
+                        },
+                        "description": "-\n\n`data.profile` uses the same field names as create/update."
+                    }
+                },
+                {
+                    "name": "Create child",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children"
+                            ]
+                        },
+                        "description": "`room_id`*, `name`*, plus any website child-form field: `date_of_birth`, `gender`, parent/emergency contact fields, `collection_*`, `child_*`, `doctors[]`, medical fields (`allergies[]`, `medical_conditions[]`, `medications[]`, `dietary_requirements`, `medical_alerts`, `immunisation_dates[]`), `consent_permissions`, `about_child_details`, `getting_to_know`, `booking_*`. Files (multipart): `photo`, `collection_photo`, `immunisation_record_upload`, `required_primary[]`, `required_items[n][name]` + `required_items[n][files][]`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"room_id\": 1,\n    \"name\": \"Grace Hopper\",\n    \"date_of_birth\": \"2023-05-01\",\n    \"gender\": \"female\",\n    \"parent_name\": \"Mary Hopper\",\n    \"parent_email\": \"mary@example.com\",\n    \"parent_phone_prefix\": \"+44\",\n    \"parent_phone\": \"7700900123\",\n    \"parent_receives_text_messages\": true,\n    \"emergency_contact_name\": \"John\",\n    \"emergency_contact_phone\": \"07700900456\",\n    \"emergency_contact_receives_text_messages\": false,\n    \"medical_notes\": \"Peanut allergy\",\n    \"allergies\": [\n        {\n            \"name\": \"Peanut\",\n            \"severity\": \"High\",\n            \"epipen_required\": true\n        }\n    ],\n    \"doctors\": [\n        {\n            \"name\": \"Dr Smith\",\n            \"phone\": \"0123 456\"\n        }\n    ],\n    \"consent_permissions\": {\n        \"photos_internal\": true,\n        \"first_aid\": true,\n        \"signed_by\": \"Mary Hopper\",\n        \"signed_at\": \"2026-10-01\"\n    },\n    \"booking_full_day\": true,\n    \"booking_full_day_days\": [\n        \"mon\",\n        \"tue\"\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update child (partial)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children",
+                                "1"
+                            ]
+                        },
+                        "description": "any create field; omitted fields keep their stored value\n\nFor file uploads use multipart POST with `_method=PUT`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Grace B. Hopper\",\n    \"medical_notes\": \"Peanut and egg allergy\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Upload child photo (multipart)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children",
+                                "1"
+                            ]
+                        },
+                        "description": "`photo` (image)",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "_method",
+                                    "value": "PUT",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "photo",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete child",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Download required document",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/children/required-files/1/download",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "children",
+                                "required-files",
+                                "1",
+                                "download"
+                            ]
+                        },
+                        "description": "path: `file` (id from `required_items[].files[].id`)\n\nReturns the file, not JSON."
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Daily logs",
+            "item": [
+                {
+                    "name": "Log modules (form definitions)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/modules",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "modules"
+                            ]
+                        },
+                        "description": "-\n\nField keys/types per module. Drive the log forms from this."
+                    }
+                },
+                {
+                    "name": "List records",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/bottles?date=2026-10-13&room_id=&child_id=&from=&to=&page=1&per_page=25",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "bottles"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "room_id",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "child_id",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "from",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "to",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "25",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "path: `module`; query: `date` or `from`/`to`, `room_id`, `child_id`, `page`, `per_page`"
+                    }
+                },
+                {
+                    "name": "Show record",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/bottles/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "bottles",
+                                "1"
+                            ]
+                        },
+                        "description": "-\n\n`data.values` is ready to prefill the edit form."
+                    }
+                },
+                {
+                    "name": "Sign in child (attendance)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/attendance",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "attendance"
+                            ]
+                        },
+                        "description": "`child_ids`*, `type` (sign_in|sign_out), `date`, `time`, `note`, `extra_note`, `room_id`\n\nsign_out sends the parent email/SMS notification exactly like the website.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"type\": \"sign_in\",\n    \"date\": \"2026-10-13\",\n    \"time\": \"08:15\",\n    \"note\": \"Dropped off by mum\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Add bottle",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/bottles",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "bottles"
+                            ]
+                        },
+                        "description": "`child_ids`*, `date`, `time`, `type`, `quantity`, `unit`, `reaction`, `duration_hours`, `duration_minutes`, `note`, `extra_note`, `images[]`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"date\": \"2026-10-13\",\n    \"time\": \"10:30\",\n    \"type\": \"formula\",\n    \"quantity\": \"120\",\n    \"unit\": \"ml\",\n    \"reaction\": \"good\",\n    \"duration_minutes\": 15,\n    \"note\": \"Finished it all\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Add nappy change",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/diapers",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "diapers"
+                            ]
+                        },
+                        "description": "see /logs/modules",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"time\": \"11:00\",\n    \"type\": \"wet\",\n    \"diaper_cream\": true,\n    \"note\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Start sleep",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/sleeps",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "sleeps"
+                            ]
+                        },
+                        "description": "`child_ids`*, `date`, `start_time`, `end_time`, `duration_hours`, `duration_minutes`, `note`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"date\": \"2026-10-13\",\n    \"start_time\": \"12:30\",\n    \"note\": \"Settled quickly\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Stop active sleep",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/sleeps/stop",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "sleeps",
+                                "stop"
+                            ]
+                        },
+                        "description": "`child_ids`*, `date` (today only), `end_time`, `note`, `room_id`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"date\": \"2026-10-13\",\n    \"end_time\": \"14:00\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Upload photo (multipart)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/photos",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "photos"
+                            ]
+                        },
+                        "description": "`child_ids[]`*, `title`, `portfolio`, `date`, `time`, `images[]` (max 10 MB each, jpg/png/heic...)",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "child_ids[]",
+                                    "value": "1",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "title",
+                                    "value": "Painting",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "portfolio",
+                                    "value": "1",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "images[]",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Upload document (multipart)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/documents",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "documents"
+                            ]
+                        },
+                        "description": "`child_ids[]`*, `title`, `notes`, `date`, `time`, `file`",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "child_ids[]",
+                                    "value": "1",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "title",
+                                    "value": "Allergy plan",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "notes",
+                                    "value": "",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Send message to parents",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/messages",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "messages"
+                            ]
+                        },
+                        "description": "`child_ids`*, `body`*, `staff_only`, `date`, `time`, `images[]`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"body\": \"Please bring spare clothes tomorrow.\",\n    \"staff_only\": false\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Add incident report",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/incident-reports",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "incident-reports"
+                            ]
+                        },
+                        "description": "see /logs/modules",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"title\": \"Bumped head\",\n    \"notes\": \"Ice pack applied\",\n    \"staff_only\": false\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Close incident report",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/incident-reports/1/close",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "incident-reports",
+                                "1",
+                                "close"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Update record",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/bottles/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "bottles",
+                                "1"
+                            ]
+                        },
+                        "description": "same fields as create (send `child_ids`); `remove_images[]` = image paths to delete\n\nFull replacement like the website edit form. Multipart: POST with `_method=PUT`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"child_ids\": [\n        1\n    ],\n    \"room_id\": 1,\n    \"type\": \"water\",\n    \"quantity\": \"60\",\n    \"remove_images\": []\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Delete record",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/logs/bottles/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "logs",
+                                "bottles",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Label types",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/labels",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "labels"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Custom labels for a log type",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/labels/bottle?room_id=",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "labels",
+                                "bottle"
+                            ],
+                            "query": [
+                                {
+                                    "key": "room_id",
+                                    "value": "",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "path: `type` = bottle|activity|solid|mood|milestone|health|cup|bath|need|behavior; query: `room_id`"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Staff",
+            "item": [
+                {
+                    "name": "List staff",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff?search=&room_id=&per_page=50",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff"
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "room_id",
+                                    "value": "",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "50",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `search`, `room_id`, `page`, `per_page`\n\nHR details are only included for the owner or the staff member themselves."
+                    }
+                },
+                {
+                    "name": "Show staff member",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/2",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "2"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Create staff login (owner)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff"
+                            ]
+                        },
+                        "description": "`name`*, `email`*, `password`*, `password_confirmation`*, `rooms[]`, `staff_profile_details{phone,job_title,start_date}`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Sam Carer\",\n    \"email\": \"sam@example.com\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\",\n    \"rooms\": [\n        1\n    ],\n    \"staff_profile_details\": {\n        \"phone\": \"07700900789\",\n        \"job_title\": \"Practitioner\",\n        \"start_date\": \"2026-09-01\"\n    }\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update staff (owner)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/2",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "2"
+                            ]
+                        },
+                        "description": "`name`, `dbs_expiry_date`, `training_certificate_expiry_date`, `rooms[]`, `staff_profile_details{...}` (merged)",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"dbs_expiry_date\": \"2027-06-30\",\n    \"rooms\": [\n        1\n    ],\n    \"staff_profile_details\": {\n        \"qualification\": \"Level 3\"\n    }\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Remove staff (owner)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/2",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "2"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Pending invitations (owner)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/invitations",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "invitations"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Invite staff (owner)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/invitations",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "invitations"
+                            ]
+                        },
+                        "description": "`email`*, `rooms[]`*\n\nEmails the invitation link.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"new.staff@example.com\",\n    \"rooms\": [\n        1\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Cancel invitation (owner)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff/invitations/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff",
+                                "invitations",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Staff attendance (day)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff-attendance?date=2026-10-13&staff_user_id=",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff-attendance"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "staff_user_id",
+                                    "value": "",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "query: `date`, `staff_user_id` (owner only)\n\nStaff only see their own sessions."
+                    }
+                },
+                {
+                    "name": "Staff sign in / out",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/staff-attendance",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "staff-attendance"
+                            ]
+                        },
+                        "description": "`room_id`*, `period`* (am|pm), `action`* (check_in|check_out), `staff_user_id` (owner; staff default to themselves), `note`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"room_id\": 1,\n    \"period\": \"am\",\n    \"action\": \"check_in\",\n    \"note\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Planning",
+            "item": [
+                {
+                    "name": "Daily schedule",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/daily?date=2026-10-13",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "daily"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `date`"
+                    }
+                },
+                {
+                    "name": "Add schedule slot",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/daily/slots",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "daily",
+                                "slots"
+                            ]
+                        },
+                        "description": "`date`*, `start_time`*, `end_time`*, `title`*, `notes`, `staff_ids[]`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"date\": \"2026-10-13\",\n    \"start_time\": \"09:00\",\n    \"end_time\": \"09:30\",\n    \"title\": \"Circle time\",\n    \"notes\": \"\",\n    \"staff_ids\": [\n        2\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update schedule slot",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/daily/slots/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "daily",
+                                "slots",
+                                "1"
+                            ]
+                        },
+                        "description": "`start_time`*, `end_time`*, `title`*, `notes`, `sort_order`, `staff_ids[]`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"start_time\": \"09:15\",\n    \"end_time\": \"09:45\",\n    \"title\": \"Circle time\",\n    \"staff_ids\": [\n        2\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Delete schedule slot",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/daily/slots/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "daily",
+                                "slots",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Weekly plan",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/weekly?week_start=2026-10-12",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "weekly"
+                            ],
+                            "query": [
+                                {
+                                    "key": "week_start",
+                                    "value": "2026-10-12",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `week_start` (any date in the week)"
+                    }
+                },
+                {
+                    "name": "Save weekly plan cells",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/schedule/weekly",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "schedule",
+                                "weekly"
+                            ]
+                        },
+                        "description": "`weekly_plan_id`*, `cells[day 1-7][category_id]{content, learning_areas[], activity, custom_activity, responsible_user_id}`*",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"weekly_plan_id\": 1,\n    \"cells\": {\n        \"1\": {\n            \"3\": {\n                \"content\": \"Autumn leaves collage\",\n                \"learning_areas\": [\n                    \"Expressive arts and design\"\n                ],\n                \"activity\": \"\",\n                \"custom_activity\": \"\",\n                \"responsible_user_id\": 2\n            }\n        }\n    }\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Curriculum folders",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/lesson-plans",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "lesson-plans"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Show curriculum folder",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/lesson-plans/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "lesson-plans",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Create curriculum folder (multipart)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/lesson-plans",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "lesson-plans"
+                            ]
+                        },
+                        "description": "`name`*, `description`, `learning_framework`, `learning_areas[]`, `room_ids[]`, `curriculum_files[]`",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "name",
+                                    "value": "Autumn term",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "description",
+                                    "value": "",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "learning_framework",
+                                    "value": "EYFS",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "room_ids[]",
+                                    "value": "1",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "learning_areas[]",
+                                    "value": "Literacy",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "curriculum_files[]",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update curriculum folder",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/lesson-plans/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "lesson-plans",
+                                "1"
+                            ]
+                        },
+                        "description": "same as create; new files are appended",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Autumn term 2026\",\n    \"room_ids\": [\n        1\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Delete curriculum folder",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/lesson-plans/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "lesson-plans",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Calendar (month)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar?month=2026-10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar"
+                            ],
+                            "query": [
+                                {
+                                    "key": "month",
+                                    "value": "2026-10",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `month` (Y-m)"
+                    }
+                },
+                {
+                    "name": "Show calendar reminder",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Add calendar reminder",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar"
+                            ]
+                        },
+                        "description": "`title`*, `starts_on`*, `priority`* (high|medium|low), `category`* (general|compliance|funding|child_review|fire_safety|outing), `ends_on`, `description`, `link_url`, `reminder_days_before`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Fire drill\",\n    \"starts_on\": \"2026-10-20\",\n    \"ends_on\": null,\n    \"priority\": \"high\",\n    \"category\": \"fire_safety\",\n    \"description\": \"\",\n    \"reminder_days_before\": 2\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update calendar reminder",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar",
+                                "1"
+                            ]
+                        },
+                        "description": "same as create",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Fire drill (all rooms)\",\n    \"starts_on\": \"2026-10-20\",\n    \"priority\": \"high\",\n    \"category\": \"fire_safety\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Toggle reminder complete",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar/1/complete",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar",
+                                "1",
+                                "complete"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Delete calendar reminder",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/calendar/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "calendar",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Compliance",
+            "item": [
+                {
+                    "name": "Risk assessment (day/week)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/risk-assessment?date=2026-10-13",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "risk-assessment"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `date`"
+                    }
+                },
+                {
+                    "name": "Tick weekly risk check",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/risk-assessment/weekly",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "risk-assessment",
+                                "weekly"
+                            ]
+                        },
+                        "description": "`item_id`*, `week_start_date`*, `day`* (mon-fri), `checked`*, `action_taken`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"item_id\": 1,\n    \"week_start_date\": \"2026-10-12\",\n    \"day\": \"mon\",\n    \"checked\": true,\n    \"action_taken\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Tick daily risk check",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/risk-assessment/daily",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "risk-assessment",
+                                "daily"
+                            ]
+                        },
+                        "description": "`item_id`*, `ticked`*, `assessed_on`, `room_id`, `note`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"item_id\": 1,\n    \"assessed_on\": \"2026-10-13\",\n    \"room_id\": 1,\n    \"ticked\": true,\n    \"note\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Compliance records (read-only)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/compliance/fire-drills?page=1&per_page=25",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "compliance",
+                                "fire-drills"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "25",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "path: `resource` = policies|risk-assessments|safeguarding-concerns|fire-drills|fire-risk-assessments|outings; query: `page`, `per_page`, `child_id` (safeguarding)"
+                    }
+                },
+                {
+                    "name": "Compliance record",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/compliance/fire-drills/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "compliance",
+                                "fire-drills",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Stock",
+            "item": [
+                {
+                    "name": "Low stock (draft + history)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Add item to draft list",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock/items",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock",
+                                "items"
+                            ]
+                        },
+                        "description": "`item`* or `catalog_item_id`*, `quantity`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"item\": \"Nappies size 4\",\n    \"quantity\": \"2 packs\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Remove draft item",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock/items/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock",
+                                "items",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Set draft message",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock/message",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock",
+                                "message"
+                            ]
+                        },
+                        "description": "`message`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"message\": \"Needed by Friday please\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Send draft list",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock/send",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock",
+                                "send"
+                            ]
+                        },
+                        "description": "-\n\nEmails the configured stock recipients."
+                    }
+                },
+                {
+                    "name": "Resend sent list",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/low-stock/history/1/resend",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "low-stock",
+                                "history",
+                                "1",
+                                "resend"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Catalog",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/catalog",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "catalog"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Add catalog item",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/catalog",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "catalog"
+                            ]
+                        },
+                        "description": "`name`*, `category`, `supplier`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Wipes\",\n    \"category\": \"Hygiene\",\n    \"supplier\": \"Tesco\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Update catalog item",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/catalog/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "catalog",
+                                "1"
+                            ]
+                        },
+                        "description": "`name`*, `category`, `supplier`",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Baby wipes\",\n    \"category\": \"Hygiene\",\n    \"supplier\": \"Tesco\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Delete catalog item",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/stock/catalog/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "stock",
+                                "catalog",
+                                "1"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Finance",
+            "item": [
+                {
+                    "name": "Finance summary (owner)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/finance/summary",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "finance",
+                                "summary"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Payments (owner)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/finance/payments?page=1&per_page=25",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "finance",
+                                "payments"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "25",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "query: `page`, `per_page`"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Exports",
+            "item": [
+                {
+                    "name": "Available exports",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/exports",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "exports"
+                            ]
+                        },
+                        "description": "-"
+                    }
+                },
+                {
+                    "name": "Download export (no id)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/exports/children.pdf?from=2026-10-01&to=2026-10-13",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "exports",
+                                "children.pdf"
+                            ],
+                            "query": [
+                                {
+                                    "key": "from",
+                                    "value": "2026-10-01",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "to",
+                                    "value": "2026-10-13",
+                                    "disabled": false
+                                }
+                            ]
+                        },
+                        "description": "path: `key` e.g. children.pdf, reports.child-logs.pdf, reports.attendance.csv, schedule.pdf, weekly-plan.pdf; query: same filters as the website report\n\nReturns the CSV/PDF file."
+                    }
+                },
+                {
+                    "name": "Download export (record)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/exports/children.pdf/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "exports",
+                                "children.pdf",
+                                "1"
+                            ]
+                        },
+                        "description": "path: `key` e.g. child-profile.pdf, staff-profile.pdf, low-stock.pdf, policy.pdf, outing-register.pdf; `id` record id"
+                    }
+                }
+            ]
+        }
+    ]
+}

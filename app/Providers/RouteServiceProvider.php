@@ -48,5 +48,13 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Login / register / forgot-password for the mobile API v1.
+        RateLimiter::for('api-auth', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by('ip:' . $request->ip()),
+                Limit::perMinute(5)->by('email:' . strtolower((string) $request->input('email')) . '|' . $request->ip()),
+            ];
+        });
     }
 }

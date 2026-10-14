@@ -65,5 +65,8 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'nursery.subscription' => \App\Http\Middleware\EnsureNurserySubscription::class,
         'superadmin' => \App\Http\Middleware\EnsureSuperAdmin::class,
+        'api.json' => \App\Http\Middleware\Api\ForceJsonResponse::class,
+        'api.access' => \App\Http\Middleware\Api\EnsureMobileAccess::class,
+        'api.role' => \App\Http\Middleware\Api\EnsureRole::class,
     ];
 }
