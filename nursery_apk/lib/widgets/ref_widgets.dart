@@ -12,15 +12,19 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
 
+  /// The card's background, also used by sliver cards (see `DecoratedSliver`) that must
+  /// look the same but build their rows lazily.
+  static BoxDecoration decoration([Color? color]) => BoxDecoration(
+    color: color ?? Colors.white,
+    borderRadius: BorderRadius.circular(14),
+    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3))],
+  );
+
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: margin,
-      decoration: BoxDecoration(
-        color: color ?? Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3))],
-      ),
+      decoration: decoration(color),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -77,13 +81,13 @@ class RefLoadingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      opacity: loading ? 1 : 0,
-      duration: const Duration(milliseconds: 250),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: const LinearProgressIndicator(minHeight: 3, color: AppColors.primary, backgroundColor: AppColors.accentOrange),
-      ),
+    // The indeterminate bar animates every frame, even when transparent, so it is only
+    // built while loading. Otherwise the screen would redraw 60 times a second and
+    // scrolling would stutter. The 3 px space stays so nothing jumps.
+    if (!loading) return const SizedBox(height: 3);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: const LinearProgressIndicator(minHeight: 3, color: AppColors.primary, backgroundColor: AppColors.accentOrange),
     );
   }
 }

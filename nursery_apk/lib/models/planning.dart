@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show DateUtils;
+
 import '../core/utils/json.dart';
 
 class ScheduleSlot {
@@ -99,11 +101,16 @@ class WeeklyPlan {
   );
 }
 
+/// One calendar item, as on the website calendar: either the nursery's own reminder
+/// (`manual`, editable) or an `automatic` one (funding expiry, reviews, staff documents,
+/// policy reviews, fire drills, outings...) that has no id and can't be changed here.
 class CalendarEvent {
   const CalendarEvent({
     required this.id,
     required this.title,
     required this.startsOn,
+    this.key,
+    this.source = 'manual',
     this.endsOn,
     this.priority = 'medium',
     this.category = 'general',
@@ -112,7 +119,9 @@ class CalendarEvent {
     this.completed = false,
   });
 
-  final int id;
+  final int? id;
+  final String? key;
+  final String source;
   final String title;
   final DateTime startsOn;
   final DateTime? endsOn;
@@ -122,8 +131,20 @@ class CalendarEvent {
   final int? reminderDaysBefore;
   final bool completed;
 
+  bool get isAutomatic => source == 'automatic' || id == null;
+
+  /// True when the item falls on [day] (multi-day reminders cover every day they span).
+  bool coversDay(DateTime day) {
+    final d = DateUtils.dateOnly(day);
+    final start = DateUtils.dateOnly(startsOn);
+    final end = endsOn == null ? start : DateUtils.dateOnly(endsOn!);
+    return !d.isBefore(start) && !d.isAfter(end.isBefore(start) ? start : end);
+  }
+
   factory CalendarEvent.fromJson(Map<String, dynamic> json) => CalendarEvent(
-    id: asInt(json['id']) ?? 0,
+    id: asInt(json['id']),
+    key: asString(json['key']),
+    source: asString(json['source']) ?? 'manual',
     title: asString(json['title']) ?? '',
     startsOn: DateTime.tryParse(asString(json['starts_on']) ?? '') ?? DateTime.now(),
     endsOn: DateTime.tryParse(asString(json['ends_on']) ?? ''),

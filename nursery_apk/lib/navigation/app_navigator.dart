@@ -5,13 +5,17 @@ import '../providers/lookup_provider.dart';
 import '../screens/attendance/attendance_screen.dart';
 import '../screens/children/children_list_screen.dart';
 import '../screens/compliance/compliance_screen.dart';
+import '../screens/compliance/web_form_screen.dart';
 import '../screens/finance/finance_screen.dart';
 import '../screens/logs/log_list_screen.dart';
 import '../screens/logs/log_modules_screen.dart';
+import '../screens/meals/meal_menu_screen.dart';
 import '../screens/pages/child_records_screen.dart';
 import '../screens/pages/info_page_screen.dart';
 import '../screens/pages/nursery_setup_screen.dart';
 import '../screens/pages/report_screen.dart';
+import '../screens/pages/web_page_screen.dart';
+import '../screens/photos/photo_pdfs_screen.dart';
 import '../screens/planning/calendar_screen.dart';
 import '../screens/planning/daily_schedule_screen.dart';
 import '../screens/planning/lesson_plans_screen.dart';
@@ -20,9 +24,12 @@ import '../screens/planning/weekly_plan_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/reports/exports_screen.dart';
 import '../screens/rooms/rooms_screen.dart';
+import '../screens/settings/settings_screens.dart';
 import '../screens/staff/staff_attendance_screen.dart';
 import '../screens/staff/staff_list_screen.dart';
+import '../screens/staff/staff_records_screen.dart';
 import '../screens/stock/low_stock_screen.dart';
+import '../screens/tracking/tracking_screen.dart';
 import '../widgets/feedback.dart';
 import 'menu_catalog.dart';
 
@@ -51,6 +58,9 @@ class AppNavigator {
         }
         return push(context, LogListScreen(module: module));
       case TargetType.info:
+        // Website pages the app now has as real screens open those instead of the summary page.
+        final screen = _native(target);
+        if (screen != null) return push(context, screen);
         return push(context, InfoPageScreen(page: target, label: title));
       case TargetType.childRecords:
         return push(context, ChildRecordsScreen(section: target));
@@ -92,6 +102,32 @@ class AppNavigator {
     'nursery' => const NurserySetupScreen(),
     'profile' => const ProfileScreen(),
     'exports' => const ExportsScreen(),
+    'meal_menu' || 'meals-intake' || 'meal-menu' => const MealMenuScreen(),
+    'fire-plan' => const WebFormScreen(resource: 'fire-plan', title: 'Fire Plan'),
+    'inspection-readiness-dashboard' ||
+    'missing-documents' ||
+    'policy-review-dates' ||
+    'evidence-folder' ||
+    'ofsted-parent-feedback' ||
+    'action-list' ||
+    'checklist' ||
+    'safer-sleep-checklist' ||
+    'expiring-certificates' ||
+    'ofsted-policies' ||
+    'ofsted-fire-drills' ||
+    'ofsted-fire-plan' ||
+    'outing-register' ||
+    'outing-cards' ||
+    'outing-risk-assessments' ||
+    'outing-checklist' => WebPageScreen(page: target),
+    'customize-home' => const CustomizeHomeScreen(),
+    'customize-labels' => const CustomizeLabelsScreen(),
+    'print-templates' => const PrintPackScreen(),
+    'billing' => const BillingScreen(),
+    'photo-pdfs' || 'photo_pdfs' => const PhotoPdfsScreen(),
+    'termly-tracking' || 'termly-reminders' || '27-month-check' || 'learning-evidence' => TrackingScreen(page: target),
+    'dbs-records' || 'training-certificates' || 'staff-references' || 'staff-contracts' || 'staff-key-children' || 'key-children' =>
+      StaffRecordsScreen(section: const {'staff-references': 'references', 'staff-contracts': 'contracts', 'staff-key-children': 'key-children'}[target] ?? target),
     _ => null,
   };
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,17 +10,21 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/json.dart';
 import '../../models/log_module.dart';
+import '../../models/planning.dart';
 import '../../navigation/app_navigator.dart';
 import '../../navigation/menu_catalog.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/lookup_provider.dart';
 import '../../services/nursery_service.dart';
+import '../../services/planning_service.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/month_calendar.dart';
 import '../../widgets/ref_widgets.dart';
 import '../../widgets/state_views.dart';
 import '../children/child_detail_screen.dart';
 import '../logs/log_detail_screen.dart';
+import '../planning/calendar_screen.dart';
 import '../menu/menu_screen.dart';
 import '../profile/profile_sheet.dart';
 import 'quick_action_sheet.dart';
@@ -34,11 +40,20 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
   DateTime _date = DateTime.now();
   int? _roomId;
   Map<String, dynamic>? _data;
-  int _openReminders = 0;
+  String? _dataSignature;
+  String? _calendarSignature;
   bool _loading = true;
+  final _alertsKey = GlobalKey();
+  final _scroll = ScrollController();
   ApiException? _error;
   bool _showQuickActions = true;
   int _request = 0;
+
+  /// "Coming Up" calendar card: the month on show and its open (not completed) items.
+  late DateTime _calendarMonth = DateTime(_date.year, _date.month);
+  List<CalendarEvent> _calendarEvents = const [];
+  DateTime? _calendarDay;
+  int _calendarRequest = 0;
 
   /// True while the dashboard shows the current day (it then rolls over at midnight).
   bool _followsToday = true;
@@ -47,6 +62,12 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   /// Any write in the app (quick action, log, attendance, child edit...) or a change
@@ -70,15 +91,16 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
     }
     final service = context.read<NurseryService>();
     try {
-      final results = await Future.wait([
-        service.home(date: Fmt.apiDate(_date), roomId: _roomId),
-        service.logCount('medicine-reminders').catchError((Object _) => _openReminders),
-      ]);
+      final data = await service.home(date: Fmt.apiDate(_date), roomId: _roomId);
       // A newer load (other date / room) started meanwhile.
       if (!mounted || request != _request) return;
+      // The 20 s background refresh usually brings back the same data: skip rebuilding
+      // the whole dashboard then, so scrolling is never interrupted for nothing.
+      final signature = jsonEncode(data);
+      if (signature == _dataSignature && _error == null) return;
+      _dataSignature = signature;
       setState(() {
-        _data = results[0] as Map<String, dynamic>;
-        _openReminders = results[1] as int;
+        _data = data;
         _error = null;
       });
     } on ApiException catch (e) {
@@ -90,12 +112,46 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
     } finally {
       if (mounted && request == _request && _loading) setState(() => _loading = false);
     }
+    _loadCalendar();
+  }
+
+  /// The calendar loads on its own so a failure there never hides the dashboard.
+  Future<void> _loadCalendar() async {
+    final request = ++_calendarRequest;
+    final month = _calendarMonth;
+    try {
+      final events = await context.read<PlanningService>().calendar('${month.year}-${month.month.toString().padLeft(2, '0')}');
+      if (!mounted || request != _calendarRequest) return;
+      final open = events.where((e) => !e.completed).toList();
+      final signature = open.map((e) => '${e.key}|${e.title}|${e.startsOn}|${e.endsOn}|${e.priority}').join(';');
+      if (signature == _calendarSignature) return;
+      _calendarSignature = signature;
+      setState(() => _calendarEvents = open);
+    } on ApiException {
+      // Keep what is shown; the next refresh tries again.
+    }
+  }
+
+  void _setCalendarMonth(DateTime month) {
+    setState(() {
+      _calendarMonth = month;
+      _calendarDay = null;
+      _calendarEvents = const [];
+      _calendarSignature = null;
+    });
+    _loadCalendar();
   }
 
   void _setDate(DateTime date) {
+    final monthChanged = date.year != _date.year || date.month != _date.month;
     setState(() {
       _date = date;
       _followsToday = DateUtils.isSameDay(date, DateTime.now());
+      // Like the website, the calendar follows the month of the chosen day.
+      if (monthChanged) {
+        _calendarMonth = DateTime(date.year, date.month);
+        _calendarDay = null;
+      }
     });
     _load();
   }
@@ -118,6 +174,41 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
       label: asString(action['label']) ?? module.label,
       children: asMapList(_data?['children']),
       preset: {if (preset['sign_type'] != null) 'type': preset['sign_type']},
+      roomId: _roomId,
+    );
+    if (saved) _load();
+  }
+
+  /// The website's "Child Sign In" / "Child Sign Out" buttons: same as those quick actions.
+  void _signAction(String key, List<Map<String, dynamic>> actions) {
+    final action = actions.where((a) => a['key'] == key).firstOrNull;
+    if (action != null) {
+      _quickAction(action);
+    } else {
+      _quickAction({
+        'module': 'attendance',
+        'label': key == 'sign-in' ? 'Sign In' : 'Sign Out',
+        'preset': {'sign_type': key.replaceAll('-', '_')},
+      });
+    }
+  }
+
+  /// A child card's Photo / Meal / Sleep button, with that child already chosen.
+  Future<void> _childQuickAction(Map<String, dynamic> child, String moduleKey, String label) async {
+    final module = await context.read<LookupProvider>().module(moduleKey);
+    if (!mounted) return;
+    if (module == null) {
+      showMessage(context, '$label is not available for this account.');
+      return;
+    }
+    final saved = await showQuickActionSheet(
+      context,
+      module: module,
+      label: label,
+      children: asMapList(_data?['children']),
+      preset: {
+        'child_ids': [asInt(child['id'])],
+      },
       roomId: _roomId,
     );
     if (saved) _load();
@@ -146,160 +237,283 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
   }
 
   Widget _body(Map<String, dynamic> data, String userName) {
-    final counts = asMap(data['counts']);
     final rooms = asMapList(data['rooms']);
-    final reminders = asMapList(data['reminder_items']);
+    final alerts = asMapList(data['alerts']);
     final actions = asMapList(data['quick_actions']);
-    int count(String key) => asInt(counts[key]) ?? 0;
+    final metrics = asMap(data['top_metrics']);
     final roomName = _roomId == null
         ? 'All rooms'
         : (asString(rooms.firstWhere((r) => asInt(r['id']) == _roomId, orElse: () => {})['name']) ?? 'Room');
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
 
-    return ListView(
+    // Slivers rather than one ListView of cards, so the long Children card can build its
+    // rows lazily (see _ChildrenCard) instead of all of them in a single frame.
+    return CustomScrollView(
+      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-      children: [
-        RefLoadingBar(loading: _loading),
-        const SizedBox(height: 4),
-        Text('$greeting, ${userName.split(' ').first}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        Text(
-          '${rooms.length} rooms overview for ${DateFormat('EEEE, d MMM yyyy').format(_date)}',
-          style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
-        ),
-        const SizedBox(height: 12),
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int?>(
-              value: _roomId,
-              isExpanded: true,
-              items: [
-                const DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('All rooms', style: TextStyle(fontWeight: FontWeight.w600)),
-                ),
-                ...rooms.map((r) => DropdownMenuItem<int?>(value: asInt(r['id']), child: Text(asString(r['name']) ?? ''))),
-              ],
-              onChanged: (id) {
-                setState(() => _roomId = id);
-                _load();
-              },
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              IconButton(onPressed: () => _shiftDate(-1), icon: const Icon(Icons.chevron_left)),
-              Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _date,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                    );
-                    if (picked != null) _setDate(picked);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      DateFormat('d MMM yyyy').format(_date),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverList.list(
+                children: [
+                  RefLoadingBar(loading: _loading),
+                  const SizedBox(height: 4),
+                  Text('$greeting, ${userName.split(' ').first}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(
+                    '${rooms.length} rooms overview for ${DateFormat('EEEE, d MMM yyyy').format(_date)}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 12),
+                  // Room filter for the whole dashboard (the room tabs below do the same).
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int?>(
+                        value: rooms.any((r) => asInt(r['id']) == _roomId) ? _roomId : null,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('All rooms', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                          ...rooms.map((r) => DropdownMenuItem<int?>(value: asInt(r['id']), child: Text(asString(r['name']) ?? ''))),
+                        ],
+                        onChanged: (id) {
+                          setState(() => _roomId = id);
+                          _load();
+                        },
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        IconButton(onPressed: () => _shiftDate(-1), icon: const Icon(Icons.chevron_left)),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _date,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime.now().add(const Duration(days: 365)),
+                              );
+                              if (picked != null) _setDate(picked);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Text(
+                                DateFormat('d MMM yyyy').format(_date),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(onPressed: () => _shiftDate(1), icon: const Icon(Icons.chevron_right)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // The website's six summary cards, in the same order.
+                  _StatGrid(
+                    stats: [
+                      _Stat(
+                        value: '${asInt(metrics['children_count']) ?? 0}',
+                        label: 'Children',
+                        icon: Icons.groups_outlined,
+                        tone: Tone.teal,
+                        onTap: () => AppNavigator.open(context, TargetType.native, 'children'),
+                      ),
+                      _Stat(
+                        value: '${asInt(metrics['present_count']) ?? 0}',
+                        label: 'Present',
+                        icon: Icons.check_circle_outline,
+                        tone: Tone.green,
+                        onTap: () => AppNavigator.open(context, TargetType.native, 'attendance'),
+                      ),
+                      _Stat(
+                        value: '${asInt(metrics['staff_count']) ?? 0}',
+                        label: 'Staff',
+                        icon: Icons.person_outline,
+                        tone: Tone.blue,
+                        onTap: () => AppNavigator.open(context, TargetType.native, 'staff'),
+                      ),
+                      _Stat(
+                        value: '${asInt(metrics['rooms_count']) ?? rooms.length}',
+                        label: 'Rooms',
+                        icon: Icons.meeting_room_outlined,
+                        tone: Tone.purple,
+                        onTap: () => AppNavigator.open(context, TargetType.native, 'rooms'),
+                      ),
+                      _Stat(
+                        value: asString(metrics['ratio_label']) ?? '-',
+                        label: 'Ratio',
+                        badge: asString(metrics['ratio_status']),
+                        badgeTone: asString(metrics['ratio_status_tone']) == 'good' ? Tone.green : Tone.amber,
+                        icon: Icons.warning_amber_rounded,
+                        tone: Tone.amber,
+                      ),
+                      _Stat(
+                        value: '${alerts.length}',
+                        label: 'Alerts',
+                        icon: Icons.notifications_outlined,
+                        tone: Tone.red,
+                        onTap: _showAlerts,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _signAction('sign-in', actions),
+                          icon: const Icon(Icons.login, size: 18),
+                          label: const Text('Child Sign In'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.accentOrange),
+                          onPressed: () => _signAction('sign-out', actions),
+                          icon: const Icon(Icons.logout, size: 18),
+                          label: const Text('Child Sign Out'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _QuickActionsCard(
+                    actions: actions,
+                    expanded: _showQuickActions,
+                    onToggle: () => setState(() => _showQuickActions = !_showQuickActions),
+                    onTap: _quickAction,
+                  ),
+                  const SizedBox(height: 12),
+                ],
               ),
-              IconButton(onPressed: () => _shiftDate(1), icon: const Icon(Icons.chevron_right)),
+              _ChildrenCard(
+                roomName: roomName,
+                rooms: rooms,
+                roomId: _roomId,
+                onRoom: (id) {
+                  setState(() => _roomId = id);
+                  _load();
+                },
+                children: asMapList(data['children']),
+                onQuick: _childQuickAction,
+              ),
+              SliverList.list(
+                children: [
+                  const SizedBox(height: 12),
+                  _RoomsOverviewCard(
+                    rooms: asMapList(data['room_overview']),
+                    onRoom: (id) {
+                      setState(() => _roomId = id);
+                      _load();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _FeedCard(roomName: roomName, items: asMapList(data['feed_items']), onChanged: _load),
+                  const SizedBox(height: 12),
+                  _AlertsCard(key: _alertsKey, items: alerts),
+                  const SizedBox(height: 12),
+                  _ComingUpCard(
+                    month: _calendarMonth,
+                    events: _calendarEvents,
+                    selected: _calendarDay,
+                    onMonthChanged: _setCalendarMonth,
+                    onSelect: (d) {
+                      if (d.month != _calendarMonth.month) {
+                        _setCalendarMonth(DateTime(d.year, d.month));
+                        return;
+                      }
+                      setState(() => _calendarDay = _calendarDay != null && DateUtils.isSameDay(_calendarDay, d) ? null : d);
+                    },
+                    onOpen: (day) async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CalendarScreen(initialDay: day)));
+                      if (mounted) _loadCalendar();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _WeeklyPlanCard(date: _date, entries: asMapList(data['weekly_plan_entries'])),
+                  const SizedBox(height: 12),
+                  _ComplianceCard(rows: asMapList(data['compliance_rows'])),
+                ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _Stat(
-                value: count('present'),
-                label: 'Present of ${count('children')}',
-                icon: Icons.groups_outlined,
-                tone: Tone.green,
-                onTap: () => AppNavigator.open(context, TargetType.native, 'attendance'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Stat(
-                value: count('rooms'),
-                label: 'Rooms',
-                icon: Icons.meeting_room_outlined,
-                tone: Tone.blue,
-                onTap: () => AppNavigator.open(context, TargetType.native, 'rooms'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _Stat(value: reminders.length, label: 'Alerts', icon: Icons.notifications_outlined, tone: Tone.amber),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Stat(
-                value: count('sleeping'),
-                label: 'Sleeping',
-                icon: Icons.bedtime_outlined,
-                tone: Tone.purple,
-                onTap: () => AppNavigator.open(context, TargetType.logs, 'sleeps', title: 'Sleep'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        _Stat(
-          value: count('logs_today'),
-          label: 'Activity today',
-          icon: Icons.format_list_bulleted,
-          tone: Tone.pink,
-          onTap: () => AppNavigator.open(context, TargetType.native, 'log_modules'),
-        ),
-        const SizedBox(height: 12),
-        _QuickActionsCard(
-          actions: actions,
-          expanded: _showQuickActions,
-          onToggle: () => setState(() => _showQuickActions = !_showQuickActions),
-          onTap: _quickAction,
-        ),
-        const SizedBox(height: 12),
-        _ChildrenCard(roomName: roomName, children: asMapList(data['children']), onChanged: _load),
-        const SizedBox(height: 12),
-        _FeedCard(roomName: roomName, items: asMapList(data['feed_items']), onChanged: _load),
-        const SizedBox(height: 12),
-        _AlertsCard(items: reminders),
-        const SizedBox(height: 12),
-        _WeeklyPlanCard(date: _date, entries: asMapList(data['weekly_plan_entries'])),
-        const SizedBox(height: 12),
-        _ComplianceCard(present: count('present'), logsToday: count('logs_today'), reminders: _openReminders),
       ],
     );
   }
+
+  /// The Alerts tile scrolls to "Needs Attention". That card is only built once it is
+  /// near the screen, so move down a screen at a time until it exists, then reveal it.
+  Future<void> _showAlerts() async {
+    while (_alertsKey.currentContext == null && _scroll.hasClients) {
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo((position.pixels + position.viewportDimension).clamp(0, position.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final target = _alertsKey.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400));
+    }
+  }
+}
+
+/// Two summary cards per row.
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({required this.stats});
+
+  final List<_Stat> stats;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < stats.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: stats[i]),
+            const SizedBox(width: 10),
+            Expanded(child: i + 1 < stats.length ? stats[i + 1] : const SizedBox()),
+          ],
+        ),
+      ],
+    ],
+  );
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, required this.icon, required this.tone, this.onTap});
+  const _Stat({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.tone,
+    this.onTap,
+    this.badge,
+    this.badgeTone = Tone.green,
+  });
 
-  final int value;
+  final String value;
   final String label;
   final IconData icon;
   final Tone tone;
   final VoidCallback? onTap;
+
+  /// Small status next to the label (the Ratio card's "Good" / "Review").
+  final String? badge;
+  final Tone badgeTone;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -313,16 +527,30 @@ class _Stat extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: value.toDouble()),
-                duration: const Duration(milliseconds: 600),
-                builder: (_, v, _) => Text('${v.round()}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.1)),
-              ),
               Text(
-                label,
+                value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.1),
+              ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      badge!,
+                      style: TextStyle(color: badgeTone.fg, fontWeight: FontWeight.w800, fontSize: 11.5),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -422,12 +650,24 @@ class _QuickActionsCard extends StatelessWidget {
   };
 }
 
+typedef _ChildQuick = Future<void> Function(Map<String, dynamic> child, String module, String label);
+
 class _ChildrenCard extends StatefulWidget {
-  const _ChildrenCard({required this.roomName, required this.children, required this.onChanged});
+  const _ChildrenCard({
+    required this.roomName,
+    required this.rooms,
+    required this.roomId,
+    required this.onRoom,
+    required this.children,
+    required this.onQuick,
+  });
 
   final String roomName;
+  final List<Map<String, dynamic>> rooms;
+  final int? roomId;
+  final ValueChanged<int?> onRoom;
   final List<Map<String, dynamic>> children;
-  final Future<void> Function() onChanged;
+  final _ChildQuick onQuick;
 
   @override
   State<_ChildrenCard> createState() => _ChildrenCardState();
@@ -437,66 +677,141 @@ class _ChildrenCardState extends State<_ChildrenCard> {
   String _filter = 'all';
   String _query = '';
   bool _grid = false;
+  bool _showAll = false;
+  static const _initialRows = 8;
 
   @override
   Widget build(BuildContext context) {
-    final present = widget.children.where((c) => asBool(c['is_signed_in'])).length;
+    final present = widget.children.where(_isPresent).length;
     final absent = widget.children.length - present;
     final visible = widget.children.where((c) {
-      final signedIn = asBool(c['is_signed_in']);
+      final signedIn = _isPresent(c);
       if (_filter == 'present' && !signedIn) return false;
       if (_filter == 'absent' && signedIn) return false;
-      return (asString(c['name']) ?? '').toLowerCase().contains(_query.toLowerCase());
+      final room = asString(asMap(c['room'])['name']) ?? '';
+      return '${asString(c['name']) ?? ''} $room'.toLowerCase().contains(_query.toLowerCase());
     }).toList();
+    final total = widget.rooms.fold<int>(0, (sum, r) => sum + (asInt(r['children_count']) ?? 0));
+    // Rows are fairly heavy (photo + 4 buttons): build the first few until asked for all.
+    final shown = _showAll || _query.isNotEmpty ? visible : visible.take(_initialRows).toList();
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Children in ${widget.roomName} (${widget.children.length})',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(hintText: 'Search child...', prefixIcon: Icon(Icons.search), isDense: true),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _chip('all', 'All ${widget.children.length}'),
-              const SizedBox(width: 6),
-              _chip('present', 'Present $present'),
-              const SizedBox(width: 6),
-              _chip('absent', 'Absent $absent'),
-              const Spacer(),
-              IconButton(
-                tooltip: _grid ? 'List view' : 'Grid view',
-                onPressed: () => setState(() => _grid = !_grid),
-                icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
+    // Same look as an AppCard, but as slivers: rows (and grid bubbles) are built one by one
+    // as they scroll into view instead of all at once whenever the card comes back on screen.
+    // Each part has its own transparent Material so ripples still show on the white card.
+    return DecoratedSliver(
+      decoration: AppCard.decoration(),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.all(14),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Material(type: MaterialType.transparency, child: _header(present, absent, total)),
+            ),
+            if (visible.isEmpty)
+              const SliverToBoxAdapter(
+                child: Padding(padding: EdgeInsets.only(top: 8), child: InlineEmpty('No children match this view.')),
+              )
+            else if (_grid)
+              SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, childAspectRatio: 0.78),
+                itemCount: visible.length,
+                itemBuilder: (_, i) => Material(
+                  type: MaterialType.transparency,
+                  child: _ChildBubble(child: visible[i], onTap: () => _open(visible[i])),
+                ),
+              )
+            else
+              SliverList.builder(
+                itemCount: shown.length,
+                itemBuilder: (_, i) => Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (i > 0) const Divider(),
+                      _ChildRow(child: shown[i], onTap: () => _open(shown[i]), onQuick: widget.onQuick),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
-          if (visible.isEmpty)
-            const Padding(padding: EdgeInsets.only(top: 8), child: InlineEmpty('No children match this view.'))
-          else if (_grid)
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 0.78,
-              children: visible.map((c) => _ChildBubble(child: c, onTap: () => _open(c))).toList(),
-            )
-          else
-            for (var i = 0; i < visible.length; i++) ...[
-              if (i > 0) const Divider(),
-              _ChildRow(child: visible[i], onTap: () => _open(visible[i])),
-            ],
-        ],
+            SliverToBoxAdapter(
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (visible.isNotEmpty && !_grid && visible.length > shown.length)
+                      OutlinedButton(onPressed: () => setState(() => _showAll = true), child: Text('Show all ${visible.length} children')),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => AppNavigator.open(context, TargetType.native, 'children'),
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        label: const Text('View all children'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _header(int present, int absent, int total) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Children Today (${widget.children.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 10),
+        // Room tabs with child counts, like the website.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _roomTab(null, 'All ($total)'),
+              for (final r in widget.rooms) _roomTab(asInt(r['id']), '${asString(r['name']) ?? ''} (${asInt(r['children_count']) ?? 0})'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          decoration: const InputDecoration(hintText: 'Search child...', prefixIcon: Icon(Icons.search), isDense: true),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            _chip('all', 'All ${widget.children.length}'),
+            const SizedBox(width: 6),
+            _chip('present', 'Present $present'),
+            const SizedBox(width: 6),
+            _chip('absent', 'Absent $absent'),
+            const Spacer(),
+            IconButton(
+              tooltip: _grid ? 'List view' : 'Grid view',
+              onPressed: () => setState(() => _grid = !_grid),
+              icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _roomTab(int? id, String label) => Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: widget.roomId == id,
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => widget.onRoom(id),
+    ),
+  );
 
   Future<void> _open(Map<String, dynamic> child) async {
     final id = asInt(child['id']);
@@ -514,45 +829,177 @@ class _ChildrenCardState extends State<_ChildrenCard> {
   );
 }
 
-String _statusOf(Map<String, dynamic> c) => asBool(c['is_sleeping']) ? 'Sleeping' : (asBool(c['is_signed_in']) ? 'Present' : 'Absent');
+bool _isPresent(Map<String, dynamic> c) => c.containsKey('is_present') ? asBool(c['is_present']) : asBool(c['is_signed_in']);
+
+/// The website's status label: Sleeping, Medication Due, Meal Due, Present or Absent.
+String _statusOf(Map<String, dynamic> c) =>
+    asString(c['status_label']) ?? (asBool(c['is_sleeping']) ? 'Sleeping' : (_isPresent(c) ? 'Present' : 'Absent'));
 
 Tone _statusTone(String status) => switch (status) {
   'Present' => Tone.green,
   'Sleeping' => Tone.purple,
+  'Medication Due' => Tone.pink,
+  'Meal Due' => Tone.orange,
   _ => Tone.slate,
 };
 
 class _ChildRow extends StatelessWidget {
-  const _ChildRow({required this.child, required this.onTap});
+  const _ChildRow({required this.child, required this.onTap, required this.onQuick});
 
   final Map<String, dynamic> child;
   final VoidCallback onTap;
+  final _ChildQuick onQuick;
 
   @override
   Widget build(BuildContext context) {
     final name = asString(child['name']) ?? '';
     final status = _statusOf(child);
+    final last = asMap(child['last_action']);
+    final lastLabel = asString(last['label']);
+    final lastTime = asString(last['time_label']);
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PersonAvatar(name: name, url: asString(child['photo_url']), radius: 19),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(asString(asMap(child['room'])['name']) ?? 'No room', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                ],
-              ),
+            Row(
+              children: [
+                PersonAvatar(name: name, url: asString(child['photo_url']), radius: 19),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(
+                        asString(asMap(child['room'])['name']) ?? 'No room',
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                StatusPill(status, tone: _statusTone(status)),
+              ],
             ),
-            StatusPill(status, tone: _statusTone(status)),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const SizedBox(width: 50),
+                const Icon(Icons.schedule, size: 14, color: AppColors.muted),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    // The clock icon stands for the website's "Last action" label.
+                    '${lastLabel ?? 'No update'}${lastTime == null ? '' : ' · $lastTime'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
+                ),
+                _QuickIcon(Icons.photo_camera_outlined, Tone.green, 'Photo', () => onQuick(child, 'photos', 'Photo')),
+                _QuickIcon(Icons.restaurant, Tone.orange, 'Meal', () => onQuick(child, 'solids', 'Meal')),
+                _QuickIcon(Icons.bedtime_outlined, Tone.purple, 'Sleep', () => onQuick(child, 'sleeps', 'Sleep')),
+                _QuickIcon(Icons.more_horiz, Tone.slate, 'More', onTap),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickIcon extends StatelessWidget {
+  const _QuickIcon(this.icon, this.tone, this.tooltip, this.onTap);
+
+  final IconData icon;
+  final Tone tone;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4),
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        color: tone.bg,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: SizedBox(width: 30, height: 30, child: Icon(icon, size: 17, color: tone.fg)),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The website's "Rooms Overview": attendance and staffing by room.
+class _RoomsOverviewCard extends StatelessWidget {
+  const _RoomsOverviewCard({required this.rooms, required this.onRoom});
+
+  final List<Map<String, dynamic>> rooms;
+  final ValueChanged<int?> onRoom;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('Rooms Overview', caption: 'Attendance and staffing by room', padding: EdgeInsets.zero),
+          const SizedBox(height: 8),
+          if (rooms.isEmpty) const InlineEmpty('No rooms available.'),
+          for (var i = 0; i < rooms.length; i++) ...[
+            if (i > 0) const Divider(),
+            InkWell(
+              onTap: () => onRoom(asInt(rooms[i]['id'])),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    const ToneIcon(Icons.child_friendly_outlined, tone: Tone.teal, size: 34),
+                    const SizedBox(width: 10),
+                    Expanded(child: _roomText(rooms[i])),
+                    const Icon(Icons.chevron_right, color: AppColors.muted),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _roomText(Map<String, dynamic> room) {
+    final registered = asInt(room['registered']) ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(asString(room['name']) ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(
+          '$registered ${registered == 1 ? 'child' : 'children'} | ${asInt(room['present']) ?? 0} present | ${asInt(room['staff']) ?? 0} staff',
+          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
+        if (asBool(room['ratio_issue']))
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 14, color: Tone.red.fg),
+                const SizedBox(width: 4),
+                Text(
+                  'Ratio issue – no staff',
+                  style: TextStyle(color: Tone.red.fg, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -679,10 +1126,29 @@ class _FeedRow extends StatelessWidget {
   }
 }
 
+/// The website's "Needs Attention": medication reminders, sleep checks, open incidents,
+/// needs, termly / DBS / training reminders and low stock. Tap one to deal with it.
 class _AlertsCard extends StatelessWidget {
-  const _AlertsCard({required this.items});
+  const _AlertsCard({super.key, required this.items});
 
   final List<Map<String, dynamic>> items;
+
+  static Tone _tone(String? tone) => switch (tone) {
+    'pink' => Tone.pink,
+    'purple' => Tone.purple,
+    'red' => Tone.red,
+    'blue' => Tone.blue,
+    'orange' => Tone.orange,
+    _ => Tone.amber,
+  };
+
+  static IconData _icon(String type) => switch (type) {
+    'medicine_reminder' => Icons.medication_outlined,
+    'alert_sleep' => Icons.bedtime_outlined,
+    'alert_incident_report' => Icons.warning_amber_rounded,
+    'alert_need' => Icons.person_outline,
+    _ => Icons.notifications_active_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -691,32 +1157,33 @@ class _AlertsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(
-            'Urgent Alerts',
-            caption: 'Reminders needing attention',
+            'Needs Attention',
+            caption: 'Reminders and follow ups for the selected day',
             padding: EdgeInsets.zero,
             trailing: CountBadge('${items.length}', tone: Tone.red),
           ),
           const SizedBox(height: 10),
-          if (items.isEmpty) const InlineEmpty('No urgent alerts', secondary: 'Nothing needs immediate attention for the selected day.'),
+          if (items.isEmpty) const InlineEmpty('All clear', secondary: 'Nothing needs attention for the selected day.'),
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const Divider(),
             InkWell(
-              onTap: () => _open(context, asString(items[i]['title']) ?? ''),
+              onTap: asMap(items[i]['target']).isEmpty ? null : () => _open(context, asMap(items[i]['target'])),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
-                    ToneIcon(_icon(asString(items[i]['title']) ?? ''), tone: Tone.amber, size: 34),
+                    ToneIcon(_icon(asString(items[i]['type']) ?? ''), tone: _tone(asString(items[i]['tone'])), size: 34),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(asString(items[i]['title']) ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          Text(asString(items[i]['description']) ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          Text(asString(items[i]['title']) ?? 'Alert', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          Text(asString(items[i]['meta']) ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                         ],
                       ),
                     ),
+                    if (asMap(items[i]['target']).isNotEmpty) const Icon(Icons.chevron_right, color: AppColors.muted),
                   ],
                 ),
               ),
@@ -727,25 +1194,86 @@ class _AlertsCard extends StatelessWidget {
     );
   }
 
-  static IconData _icon(String title) => switch (title) {
-    'Children sleeping' => Icons.bedtime_outlined,
-    'Medical alerts' => Icons.medical_information_outlined,
-    'Weekly plan' => Icons.event_note_outlined,
-    _ => Icons.alarm,
-  };
-
-  /// Each reminder opens the screen where it can be dealt with.
-  static void _open(BuildContext context, String title) {
-    switch (title) {
-      case 'Low stock draft':
-        AppNavigator.open(context, TargetType.native, 'low_stock');
-      case 'Children sleeping':
-        AppNavigator.open(context, TargetType.logs, 'sleeps', title: 'Sleep');
-      case 'Medical alerts':
-        AppNavigator.open(context, TargetType.childRecords, 'medical');
-      case 'Weekly plan':
-        AppNavigator.open(context, TargetType.native, 'weekly_plan');
+  /// Opens the record or screen the website links the alert to.
+  static Future<void> _open(BuildContext context, Map<String, dynamic> target) async {
+    final type = asString(target['type']);
+    final module = asString(target['module']);
+    final id = asInt(target['id']);
+    final screen = asString(target['target']);
+    switch (type) {
+      case 'log' when module != null && id != null:
+        final def = await context.read<LookupProvider>().module(module);
+        if (def == null || !context.mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LogDetailScreen(module: def, recordId: id),
+          ),
+        );
+      case 'logs' when module != null:
+        await AppNavigator.open(context, TargetType.logs, module);
+      case 'native' when screen != null:
+        await AppNavigator.open(context, TargetType.native, screen);
+      case 'child_records' when screen != null:
+        await AppNavigator.open(context, TargetType.childRecords, screen);
+      case 'report' when screen != null:
+        await AppNavigator.open(context, TargetType.report, screen);
     }
+  }
+}
+
+/// The website dashboard's "Coming Up" calendar: a month grid of open tasks and
+/// important dates; tap a day to list it, tap an item to open the full calendar.
+class _ComingUpCard extends StatelessWidget {
+  const _ComingUpCard({
+    required this.month,
+    required this.events,
+    required this.selected,
+    required this.onMonthChanged,
+    required this.onSelect,
+    required this.onOpen,
+  });
+
+  final DateTime month;
+  final List<CalendarEvent> events;
+  final DateTime? selected;
+  final ValueChanged<DateTime> onMonthChanged;
+  final ValueChanged<DateTime> onSelect;
+  final ValueChanged<DateTime?> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final List<CalendarEvent> shown = selected != null
+        ? events.where((e) => e.coversDay(selected!)).toList()
+        : events.where((e) => !DateUtils.dateOnly(e.endsOn ?? e.startsOn).isBefore(today)).take(5).toList();
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(
+            'Coming Up',
+            caption: 'Upcoming tasks and important dates',
+            padding: EdgeInsets.zero,
+            trailing: TextButton(onPressed: () => onOpen(selected), child: const Text('Open calendar')),
+          ),
+          const SizedBox(height: 6),
+          MonthCalendar(month: month, events: events, selected: selected, onSelect: onSelect, onMonthChanged: onMonthChanged),
+          const SizedBox(height: 8),
+          Text(
+            selected == null ? 'Next up' : DateFormat('EEEE, d MMM').format(selected!),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          if (shown.isEmpty)
+            InlineEmpty(selected == null ? 'Nothing coming up this month' : 'Nothing on the calendar for this day')
+          else
+            for (var i = 0; i < shown.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              CalendarEventTile(event: shown[i], onTap: () => onOpen(shown[i].startsOn)),
+            ],
+        ],
+      ),
+    );
   }
 }
 
@@ -762,7 +1290,15 @@ class _WeeklyPlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionTitle('Weekly Plan', caption: DateFormat('EEE, d MMM').format(date), padding: EdgeInsets.zero),
+          SectionTitle(
+            "Today's Plan",
+            caption: DateFormat('EEE, d MMM').format(date),
+            padding: EdgeInsets.zero,
+            trailing: const Text(
+              'View weekly plan',
+              style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+          ),
           const SizedBox(height: 10),
           if (entries.isEmpty) const InlineEmpty('No weekly plan entries', secondary: 'No planning notes are available for this day.'),
           for (final e in entries)
@@ -796,77 +1332,76 @@ class _WeeklyPlanCard extends StatelessWidget {
   }
 }
 
+/// The website's "Today's Compliance": six checks marked Complete / Due / Open / Away.
 class _ComplianceCard extends StatelessWidget {
-  const _ComplianceCard({required this.present, required this.logsToday, required this.reminders});
+  const _ComplianceCard({required this.rows});
 
-  final int present;
-  final int logsToday;
-  final int reminders;
+  final List<Map<String, dynamic>> rows;
+
+  static (IconData, Tone, VoidCallback?) _meta(BuildContext context, String? key) => switch (key) {
+    'medication' => (
+      Icons.medication_outlined,
+      Tone.orange,
+      () => AppNavigator.open(context, TargetType.logs, 'medicine-reminders', title: 'Medication Reminders'),
+    ),
+    'incidents' => (Icons.warning_amber_rounded, Tone.red, () => AppNavigator.open(context, TargetType.logs, 'incident-reports')),
+    'sleep' => (Icons.bedtime_outlined, Tone.blue, () => AppNavigator.open(context, TargetType.logs, 'sleeps', title: 'Sleep')),
+    'registers' => (Icons.fact_check_outlined, Tone.green, () => AppNavigator.open(context, TargetType.native, 'attendance')),
+    'risk' => (Icons.checklist_rtl, Tone.green, () => AppNavigator.open(context, TargetType.native, 'risk_assessment')),
+    'safeguarding' => (
+      Icons.shield_outlined,
+      Tone.green,
+      () => AppNavigator.open(context, TargetType.compliance, 'safeguarding-concerns', title: 'Safeguarding'),
+    ),
+    _ => (Icons.check_circle_outline, Tone.green, null),
+  };
+
+  static Tone _statusTone(String? tone) => switch (tone) {
+    'warning' => Tone.amber,
+    'danger' => Tone.red,
+    'neutral' => Tone.blue,
+    _ => Tone.green,
+  };
 
   @override
   Widget build(BuildContext context) {
-    Widget row(IconData icon, Tone tone, String title, String subtitle, VoidCallback onTap) => InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            ToneIcon(icon, tone: tone, size: 34),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(
-            'Compliance',
-            caption: 'Daily dashboard checks',
+            "Today's Compliance",
             padding: EdgeInsets.zero,
             trailing: TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => MenuSectionScreen(section: menuSections.firstWhere((s) => s.key == 'reports'))),
               ),
-              child: const Text('Reports'),
+              child: const Text('View report'),
             ),
           ),
-          const SizedBox(height: 6),
-          row(
-            Icons.fact_check_outlined,
-            Tone.teal,
-            'Registers',
-            '$present signed in',
-            () => AppNavigator.open(context, TargetType.native, 'attendance'),
-          ),
-          const Divider(),
-          row(
-            Icons.history,
-            Tone.pink,
-            'Activity Logs',
-            '$logsToday records today',
-            () => AppNavigator.open(context, TargetType.native, 'log_modules'),
-          ),
-          const Divider(),
-          row(
-            Icons.medical_services_outlined,
-            Tone.amber,
-            'Medication Reminders',
-            '$reminders open reminders',
-            () => AppNavigator.open(context, TargetType.logs, 'medicine-reminders', title: 'Medication Reminders'),
-          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < rows.length; i++) ...[if (i > 0) const Divider(height: 1), _complianceRow(context, rows[i])],
         ],
+      ),
+    );
+  }
+
+  Widget _complianceRow(BuildContext context, Map<String, dynamic> row) {
+    final (icon, tone, onTap) = _meta(context, asString(row['key']));
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          children: [
+            ToneIcon(icon, tone: tone, size: 32),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(asString(row['label']) ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            StatusPill(asString(row['status']) ?? '', tone: _statusTone(asString(row['tone']))),
+          ],
+        ),
       ),
     );
   }

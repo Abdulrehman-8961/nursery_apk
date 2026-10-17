@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/planning.dart';
 import '../../models/staff.dart';
 import '../../providers/lookup_provider.dart';
+import '../../services/operations_service.dart';
 import '../../services/planning_service.dart';
+import '../../services/records_service.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/form_fields.dart';
@@ -40,11 +45,59 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen> {
     if (saved == true) _view.currentState?.reload();
   }
 
+  /// The website's schedule exports for the day shown (PDF / CSV).
+  Future<void> _export(String key) async {
+    final ops = context.read<OperationsService>();
+    final path = await runWithProgress(context, () => ops.downloadExport(key, query: {'date': Fmt.apiDate(_date)}));
+    if (path != null) await OpenFilex.open(path);
+  }
+
+  /// The website's public read-only link for this day, copied to the clipboard.
+  Future<void> _share() async {
+    final service = context.read<RecordsService>();
+    final url = await runWithProgress(context, () => service.scheduleShareLink(Fmt.apiDate(_date)));
+    if (url == null || !mounted) return;
+    // Copying can be refused (e.g. browser permissions); the link is still shown to copy by hand.
+    var copied = true;
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } catch (_) {
+      copied = false;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(copied ? 'Share link copied' : 'Share link'),
+        content: SelectableText(url),
+        actions: [
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            child: const Text('Open'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = context.read<PlanningService>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily schedule')),
+      appBar: AppBar(
+        title: const Text('Daily schedule'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (v) => v == 'share' ? _share() : _export(v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'schedule.pdf', child: Text('Download PDF')),
+              PopupMenuItem(value: 'schedule.csv', child: Text('Download CSV')),
+              PopupMenuItem(value: 'share', child: Text('Copy share link')),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(onPressed: _edit, icon: const Icon(Icons.add), label: const Text('Add slot')),
       body: Column(
         children: [

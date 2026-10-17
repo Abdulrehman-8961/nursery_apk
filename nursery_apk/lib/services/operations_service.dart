@@ -35,7 +35,34 @@ class OperationsService {
 
   Future<void> deleteCatalogItem(int id) => _api.delete('/stock/catalog/$id');
 
-  // ---------- Compliance (read-only) ----------
+  // ---------- Compliance forms (the website's own create / edit forms) ----------
+  Future<Map<String, dynamic>> complianceForm(String resource, {int? id}) async =>
+      (await _api.get('/compliance/$resource/form', query: {'id': id})).map;
+
+  /// Creates ([id] null, unless [singleton]) or updates a record. Files go as multipart.
+  Future<Map<String, dynamic>> saveCompliance(
+    String resource,
+    Map<String, dynamic> data, {
+    int? id,
+    bool singleton = false,
+    Map<String, List<File>> files = const {},
+  }) async {
+    final isUpdate = id != null || singleton;
+    final path = id == null ? '/compliance/$resource' : '/compliance/$resource/$id';
+    final result = files.values.any((f) => f.isNotEmpty)
+        ? await _api.multipart(path, fields: data, files: files, isUpdate: isUpdate)
+        : (isUpdate ? await _api.put(path, data: data) : await _api.post(path, data: data));
+    return result.map;
+  }
+
+  Future<void> deleteCompliance(String resource, int id) => _api.delete('/compliance/$resource/$id');
+
+  Future<void> reviewPolicy(int id, {required String reviewedAt, required String nextReviewAt}) =>
+      _api.post('/compliance/policies/$id/review', data: {'reviewed_at': reviewedAt, 'next_review_at': nextReviewAt});
+
+  Future<List<Map<String, dynamic>>> policyHistory(int id) async => (await _api.get('/compliance/policies/$id/history')).items;
+
+  // ---------- Compliance lists ----------
   Future<Paginated<Map<String, dynamic>>> compliance(String resource, {int page = 1}) async {
     final result = await _api.get('/compliance/$resource', query: {'page': page, 'per_page': 25});
     return Paginated.fromData(result.map, (m) => m);

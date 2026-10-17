@@ -10,6 +10,7 @@ import 'providers/lookup_provider.dart';
 import 'services/auth_service.dart';
 import 'services/nursery_service.dart';
 import 'services/operations_service.dart';
+import 'services/records_service.dart';
 import 'services/planning_service.dart';
 import 'services/staff_service.dart';
 
@@ -46,6 +47,7 @@ void main() {
         Provider.value(value: staffService),
         Provider.value(value: PlanningService(api)),
         Provider.value(value: OperationsService(api)),
+        Provider.value(value: RecordsService(api)),
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: lookups),
         ChangeNotifierProvider.value(value: sync),

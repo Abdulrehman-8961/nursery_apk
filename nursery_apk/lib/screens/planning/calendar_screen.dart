@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/planning.dart';
 import '../../services/planning_service.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/form_fields.dart';
-import '../../widgets/state_views.dart';
+import '../../widgets/month_calendar.dart';
+import '../../widgets/ref_widgets.dart';
 
+/// The website calendar: the nursery's own reminders plus the automatic items (funding
+/// expiry, reviews, staff documents, policy reviews, fire drills, outings...).
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  const CalendarScreen({super.key, this.initialDay});
+
+  /// Opens on this day's month with the day selected (from the dashboard calendar).
+  final DateTime? initialDay;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -19,12 +27,16 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   final _view = GlobalKey<AsyncViewState<List<CalendarEvent>>>();
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _month = DateTime((widget.initialDay ?? DateTime.now()).year, (widget.initialDay ?? DateTime.now()).month);
+  late DateTime? _day = widget.initialDay;
 
   String get _monthKey => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
 
-  void _shift(int months) {
-    setState(() => _month = DateTime(_month.year, _month.month + months));
+  void _setMonth(DateTime month) {
+    setState(() {
+      _month = month;
+      _day = null;
+    });
     _view.currentState?.reload();
   }
 
@@ -33,16 +45,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _EventForm(event: event, month: _month),
+      builder: (_) => _EventForm(event: event, month: _month, day: _day),
     );
     if (saved == true) _view.currentState?.reload();
   }
 
-  Color _priorityColor(String p) => switch (p) {
-    'high' => Colors.red.shade600,
-    'low' => Colors.blueGrey,
-    _ => Colors.orange.shade700,
-  };
+  /// Automatic items come from other website records, so they can only be viewed here.
+  void _showAutomatic(CalendarEvent e) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(e.title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text('${Fmt.date(e.startsOn)} · ${Fmt.humanize(e.category)} · ${Fmt.humanize(e.priority)} priority'),
+            if ((e.description ?? '').isNotEmpty) ...[const SizedBox(height: 12), Text(e.description!)],
+            const SizedBox(height: 16),
+            const Text(
+              'This is an automatic reminder created from your nursery records. Update the related record to change it.',
+              style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,68 +82,80 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Calendar')),
       floatingActionButton: FloatingActionButton.extended(onPressed: _edit, icon: const Icon(Icons.add), label: const Text('Reminder')),
-      body: Column(
-        children: [
-          Row(
+      body: AsyncView<List<CalendarEvent>>(
+        key: _view,
+        load: () => service.calendar(_monthKey),
+        builder: (context, events, reload) {
+          final shown = _day == null ? events : events.where((e) => e.coversDay(_day!)).toList();
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
             children: [
-              IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-              Expanded(
-                child: Center(child: Text(Fmt.month(_month), style: Theme.of(context).textTheme.titleMedium)),
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                child: MonthCalendar(
+                  month: _month,
+                  events: events,
+                  selected: _day,
+                  onMonthChanged: _setMonth,
+                  onSelect: (d) {
+                    if (d.month != _month.month) {
+                      _setMonth(DateTime(d.year, d.month));
+                      return;
+                    }
+                    setState(() => _day = _day != null && DateUtils.isSameDay(_day, d) ? null : d);
+                  },
+                ),
               ),
-              IconButton(onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right)),
+              SectionTitle(
+                _day == null ? 'This month' : DateFormat('EEEE, d MMM').format(_day!),
+                caption: '${shown.length} ${shown.length == 1 ? 'item' : 'items'}',
+                trailing: _day == null ? null : TextButton(onPressed: () => setState(() => _day = null), child: const Text('Whole month')),
+              ),
+              if (shown.isEmpty)
+                InlineEmpty(_day == null ? 'Nothing on the calendar this month' : 'Nothing on the calendar for this day')
+              else
+                AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < shown.length; i++) ...[
+                        if (i > 0) const Divider(height: 1),
+                        CalendarEventTile(
+                          event: shown[i],
+                          onTap: () => shown[i].isAutomatic ? _showAutomatic(shown[i]) : _edit(shown[i]),
+                          onToggle: () async {
+                            final done = await runWithProgress(context, () => service.toggleEvent(shown[i].id!).then((_) => true));
+                            if (done == true) reload();
+                          },
+                          onLongPress: shown[i].isAutomatic
+                              ? null
+                              : () async {
+                                  final e = shown[i];
+                                  final ok = await confirm(context, title: 'Delete "${e.title}"?');
+                                  if (!ok || !context.mounted) return;
+                                  final done = await runWithProgress(context, () => service.deleteEvent(e.id!).then((_) => true));
+                                  if (done == true) reload();
+                                },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
-          ),
-          Expanded(
-            child: AsyncView<List<CalendarEvent>>(
-              key: _view,
-              load: () => service.calendar(_monthKey),
-              builder: (context, events, reload) => events.isEmpty
-                  ? const EmptyView(message: 'No reminders this month', icon: Icons.event_available_outlined)
-                  : ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                      itemCount: events.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) {
-                        final e = events[i];
-                        return Card(
-                          child: ListTile(
-                            leading: Checkbox(
-                              value: e.completed,
-                              onChanged: (_) async {
-                                final done = await runWithProgress(context, () => service.toggleEvent(e.id).then((_) => true));
-                                if (done == true) reload();
-                              },
-                            ),
-                            title: Text(e.title, style: TextStyle(decoration: e.completed ? TextDecoration.lineThrough : null)),
-                            subtitle: Text(
-                              [Fmt.date(e.startsOn), if (e.endsOn != null) '→ ${Fmt.date(e.endsOn)}', Fmt.humanize(e.category)].join(' · '),
-                            ),
-                            trailing: Icon(Icons.flag, color: _priorityColor(e.priority)),
-                            onTap: () => _edit(e),
-                            onLongPress: () async {
-                              final ok = await confirm(context, title: 'Delete "${e.title}"?');
-                              if (!ok || !context.mounted) return;
-                              final done = await runWithProgress(context, () => service.deleteEvent(e.id).then((_) => true));
-                              if (done == true) reload();
-                            },
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
 class _EventForm extends StatefulWidget {
-  const _EventForm({this.event, required this.month});
+  const _EventForm({this.event, required this.month, this.day});
 
   final CalendarEvent? event;
   final DateTime month;
+  final DateTime? day;
 
   @override
   State<_EventForm> createState() => _EventFormState();
@@ -122,7 +166,7 @@ class _EventFormState extends State<_EventForm> {
 
   late final _title = TextEditingController(text: widget.event?.title);
   late final _description = TextEditingController(text: widget.event?.description);
-  late String? _startsOn = widget.event == null ? Fmt.apiDate(DateTime.now()) : Fmt.apiDate(widget.event!.startsOn);
+  late String? _startsOn = Fmt.apiDate(widget.event?.startsOn ?? widget.day ?? DateTime.now());
   late String? _endsOn = widget.event?.endsOn == null ? null : Fmt.apiDate(widget.event!.endsOn!);
   late String _priority = widget.event?.priority ?? 'medium';
   late String _category = widget.event?.category ?? 'general';
@@ -217,7 +261,7 @@ class _EventFormState extends State<_EventForm> {
                   final ok = await confirm(context, title: 'Delete "${widget.event!.title}"?');
                   if (!ok || !context.mounted) return;
                   final service = context.read<PlanningService>();
-                  final done = await runWithProgress(context, () => service.deleteEvent(widget.event!.id).then((_) => true));
+                  final done = await runWithProgress(context, () => service.deleteEvent(widget.event!.id!).then((_) => true));
                   if (done == true && context.mounted) Navigator.pop(context, true);
                 },
               ),

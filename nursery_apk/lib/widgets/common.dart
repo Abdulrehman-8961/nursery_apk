@@ -30,6 +30,8 @@ class PersonAvatar extends StatelessWidget {
     if (url == null || url!.isEmpty) return fallback;
     return CachedNetworkImage(
       imageUrl: url!,
+      // Decode at the size shown, not the camera's full resolution (keeps lists smooth).
+      memCacheWidth: (radius * 2 * MediaQuery.devicePixelRatioOf(context)).round(),
       imageBuilder: (_, image) => CircleAvatar(radius: radius, backgroundImage: image),
       placeholder: (_, _) => fallback,
       errorWidget: (_, _, _) => fallback,
@@ -187,6 +189,8 @@ class NetworkThumb extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        // Thumbnail-sized decode; the full image opens on tap.
+        memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
         errorWidget: (_, _, _) => Container(
           width: size,
           height: size,

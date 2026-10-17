@@ -7,8 +7,9 @@ import '../../providers/paged_list_controller.dart';
 import '../../services/operations_service.dart';
 import '../../widgets/common.dart';
 import '../../widgets/paged_list_view.dart';
+import 'web_form_screen.dart';
 
-/// Read-only compliance evidence (edited on the website).
+/// Compliance evidence: lists plus the website's own add / edit forms.
 class ComplianceScreen extends StatelessWidget {
   const ComplianceScreen({super.key});
 
@@ -17,7 +18,9 @@ class ComplianceScreen extends StatelessWidget {
     ('risk-assessments', 'Risk assessments', Icons.fact_check_outlined),
     ('safeguarding-concerns', 'Safeguarding', Icons.shield_outlined),
     ('fire-drills', 'Fire drills', Icons.local_fire_department_outlined),
-    ('fire-risk-assessments', 'Fire risk', Icons.fire_extinguisher_outlined),
+    ('fire-risk-assessments', 'Fire risk assessments', Icons.fire_extinguisher_outlined),
+    ('evacuation-maps', 'Evacuation maps', Icons.map_outlined),
+    ('incident-forms', 'Accident / incident forms', Icons.personal_injury_outlined),
     ('outings', 'Outings', Icons.directions_bus_outlined),
   ];
 
@@ -35,7 +38,7 @@ class ComplianceScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('These records are view-only in the app. Create and edit them on the website.')),
+                  const Expanded(child: Text('Add and edit records with the same forms and rules as the website.')),
                 ],
               ),
             ),
@@ -78,6 +81,17 @@ class _ComplianceListScreenState extends State<ComplianceListScreen> {
     (page) => context.read<OperationsService>().compliance(widget.resource, page: page),
   )..refresh();
 
+  /// Resources with a website form in the app, and those the website lets you create.
+  static const _editable = {'policies', 'safeguarding-concerns', 'fire-drills', 'fire-risk-assessments', 'incident-forms', 'outings', 'evacuation-maps'};
+  static const _creatable = {'safeguarding-concerns', 'fire-drills', 'fire-risk-assessments', 'incident-forms', 'outings', 'evacuation-maps'};
+
+  Future<void> _openForm({int? id}) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => WebFormScreen(resource: widget.resource, id: id, title: widget.title)),
+    );
+    if (changed == true) _list.refresh();
+  }
+
   @override
   void dispose() {
     _list.dispose();
@@ -85,7 +99,11 @@ class _ComplianceListScreenState extends State<ComplianceListScreen> {
   }
 
   static String _title(Map<String, dynamic> r) =>
-      asString(r['title']) ?? asString(r['concern_type']) ?? asString(r['location']) ?? 'Record #${r['id']}';
+      asString(r['title']) ??
+      (r['version'] != null ? 'Map version ${r['version']}' : null) ??
+      (asString(r['concern_type']) == null ? null : Fmt.humanize(asString(r['concern_type'])!)) ??
+      asString(r['location']) ??
+      'Record #${r['id']}';
 
   static String _subtitle(Map<String, dynamic> r) {
     final date =
@@ -94,10 +112,14 @@ class _ComplianceListScreenState extends State<ComplianceListScreen> {
         asDate(r['assessed_on']) ??
         asDate(r['assessment_date']) ??
         asDate(r['occurred_at']) ??
+        asDate(r['recorded_at']) ??
+        asDate(r['review_date']) ??
         asDate(r['next_review_at']);
     return [
       if (date != null) Fmt.date(date),
       if (asString(r['status']) != null) Fmt.humanize(asString(r['status'])!),
+      if (asString(r['form_status']) != null) Fmt.humanize(asString(r['form_status'])!),
+      if (r['is_current'] == true) 'Current',
       if (asString(r['category']) != null) Fmt.humanize(asString(r['category'])!),
     ].join(' · ');
   }
@@ -106,6 +128,9 @@ class _ComplianceListScreenState extends State<ComplianceListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
+      floatingActionButton: _creatable.contains(widget.resource)
+          ? FloatingActionButton.extended(onPressed: _openForm, icon: const Icon(Icons.add), label: const Text('Add'))
+          : null,
       body: PagedListView<Map<String, dynamic>>(
         controller: _list,
         emptyIcon: widget.icon,
@@ -116,11 +141,13 @@ class _ComplianceListScreenState extends State<ComplianceListScreen> {
             title: Text(_title(r)),
             subtitle: Text(_subtitle(r)),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => _RecordDetail(title: _title(r), record: r),
-              ),
-            ),
+            onTap: _editable.contains(widget.resource)
+                ? () => _openForm(id: asInt(r['id']))
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _RecordDetail(title: _title(r), record: r),
+                    ),
+                  ),
           ),
         ),
       ),
