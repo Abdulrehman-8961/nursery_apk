@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Resources\V1\NurseryResource;
 use App\Support\Api\ApiResponse;
 use App\Support\Api\LogModuleRegistry;
+use App\Support\Api\WebDashboard;
 use Illuminate\Http\Request;
 
 /**
@@ -102,6 +103,23 @@ class DashboardController extends ApiController
             ->take(20)
             ->all();
         $data['counts']['logs_today'] = ($data['counts']['logs_today'] ?? 0) + $extra['count'];
+
+        // The website dashboard's own figures: staff / ratio, Needs Attention, child
+        // status + last action, rooms overview and today's compliance.
+        $web = (new WebDashboard())->build(
+            $request->user(),
+            $this->nursery(),
+            (string) $data['selected_date'],
+            $data['selected_room_id'] ?? null
+        );
+        $data['top_metrics'] = $web['top_metrics'];
+        $data['alerts'] = $web['alerts'];
+        $data['room_overview'] = $web['room_overview'];
+        $data['compliance_rows'] = $web['compliance_rows'];
+        $data['children'] = collect($data['children'] ?? [])
+            ->map(fn (array $child) => $child + ($web['child_status'][(string) $child['id']] ?? []))
+            ->values()
+            ->all();
 
         return $data;
     }

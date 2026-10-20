@@ -43,6 +43,40 @@ class WebActionForwarder
         array $errorKeys = [],
         string $httpMethod = 'POST'
     ): ForwardResult {
+        return $this->interpret(
+            $this->invoke($controller, $method, $input, $files, $models, $errorKeys, $httpMethod),
+            app('session.store'),
+            $errorKeys
+        );
+    }
+
+    /**
+     * The data a website page hands to its Blade view (rows, stats, ...), so read-only API
+     * pages show exactly what the website computes. Null when the action does not render a view
+     * (for example it redirects because the nursery is missing).
+     *
+     * @param  class-string  $controller
+     * @param  array<int, Model>  $models
+     */
+    public function viewData(string $controller, string $method, array $query = [], array $models = []): ?array
+    {
+        $response = $this->invoke($controller, $method, $query, [], $models, [], 'GET');
+        if ($response instanceof \Illuminate\Http\Response) {
+            $response = $response->getOriginalContent();
+        }
+
+        return $response instanceof \Illuminate\Contracts\View\View ? $response->getData() : null;
+    }
+
+    private function invoke(
+        string $controller,
+        string $method,
+        array $input,
+        array $files,
+        array $models,
+        array $errorKeys,
+        string $httpMethod
+    ): mixed {
         $app = app();
         $original = $app->make('request');
         $session = $app->make('session.store');
@@ -71,7 +105,10 @@ class WebActionForwarder
 
         try {
             $instance = $app->make($controller);
-            $response = $app->call([$instance, $method], $this->modelArguments($controller, $method, $models));
+            // String keys are plain route parameters (e.g. ['number' => 2]); the rest are models.
+            $arguments = $this->modelArguments($controller, $method, array_filter($models, 'is_int', ARRAY_FILTER_USE_KEY))
+                + array_filter($models, 'is_string', ARRAY_FILTER_USE_KEY);
+            $response = $app->call([$instance, $method], $arguments);
         } catch (ValidationException $e) {
             throw ValidationException::withMessages($this->remapErrors($e->errors(), $errorKeys));
         } finally {
@@ -79,7 +116,7 @@ class WebActionForwarder
             Facade::clearResolvedInstance('request');
         }
 
-        return $this->interpret($response, $session, $errorKeys);
+        return $response;
     }
 
     private function interpret(mixed $response, $session, array $errorKeys): ForwardResult

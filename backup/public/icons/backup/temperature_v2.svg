@@ -1,6 +1,0 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- NF-UI-012: Premium duotone icon -->
-  <rect x="10" y="4" width="4" height="10" rx="2" fill="#1b6f6a"/>
-  <circle cx="12" cy="17" r="4" fill="#1b6f6a"/>
-  <circle cx="12" cy="17" r="2" fill="#f6f1ea"/>
-</svg>

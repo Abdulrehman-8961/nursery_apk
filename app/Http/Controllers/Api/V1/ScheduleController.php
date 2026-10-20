@@ -6,6 +6,7 @@ use App\Http\Controllers\DailyScheduleController;
 use App\Http\Controllers\WeeklyPlanController;
 use App\Http\Requests\Api\V1\ScheduleSlotRequest;
 use App\Http\Requests\Api\V1\WeeklyPlanSaveRequest;
+use App\Models\DailySchedule;
 use App\Models\DailyScheduleSlot;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,23 @@ class ScheduleController extends ApiController
         $request->query->set('week_start', $result->data['week_start_date'] ?? null);
 
         return ApiResponse::success($this->mobileData($this->mobile()->weeklyPlan($request)), 'Weekly plan saved.');
+    }
+
+    /**
+     * The website's public, read-only link to one day's schedule (for parents / staff).
+     * Body: date (Y-m-d). The day needs at least one saved slot.
+     */
+    public function share(Request $request)
+    {
+        $validated = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+        $schedule = DailySchedule::where('nursery_id', $this->nursery()->id)
+            ->whereDate('schedule_date', $validated['date'])
+            ->first();
+        abort_unless($schedule, 422, 'Add at least one slot to this day before sharing it.');
+
+        $this->forwarder()->call(DailyScheduleController::class, 'ensureShareLink', [], [], [$schedule]);
+
+        return ApiResponse::success(['url' => route('schedules.share', ['token' => $schedule->fresh()->share_token])], 'Share link ready.');
     }
 
     private function schedule(Request $request, ?string $date): array

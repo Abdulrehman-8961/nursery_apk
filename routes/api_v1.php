@@ -84,6 +84,14 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::get('/staff/{staff}', [V1\StaffController::class, 'show'])->name('staff.show');
 
         Route::get('/schedule/daily', [V1\ScheduleController::class, 'daily'])->name('schedule.daily');
+        Route::post('/schedule/daily/share', [V1\ScheduleController::class, 'share'])->name('schedule.share');
+
+        Route::get('/photo-pdfs', [V1\PhotoPdfController::class, 'index'])->name('photo-pdfs.index');
+        Route::post('/photo-pdfs/drafts', [V1\PhotoPdfController::class, 'storeDraft'])->name('photo-pdfs.drafts.store');
+        Route::delete('/photo-pdfs/drafts/{draft}', [V1\PhotoPdfController::class, 'destroyDraft'])->name('photo-pdfs.drafts.destroy');
+        Route::post('/photo-pdfs/generate', [V1\PhotoPdfController::class, 'generate'])->name('photo-pdfs.generate');
+        Route::get('/photo-pdfs/history/{history}/download', [V1\PhotoPdfController::class, 'download'])->name('photo-pdfs.download');
+        Route::delete('/photo-pdfs/history/{history}', [V1\PhotoPdfController::class, 'destroyHistory'])->name('photo-pdfs.history.destroy');
         Route::post('/schedule/daily/slots', [V1\ScheduleController::class, 'storeSlot'])->name('schedule.slots.store');
         Route::put('/schedule/daily/slots/{slot}', [V1\ScheduleController::class, 'updateSlot'])->name('schedule.slots.update');
         Route::delete('/schedule/daily/slots/{slot}', [V1\ScheduleController::class, 'destroySlot'])->name('schedule.slots.destroy');
@@ -117,6 +125,46 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::patch('/calendar/{event}/complete', [V1\CalendarController::class, 'toggleComplete'])->name('calendar.complete');
         Route::delete('/calendar/{event}', [V1\CalendarController::class, 'destroy'])->name('calendar.destroy');
 
+        Route::get('/meal-menu', [V1\MealMenuController::class, 'show'])->name('meal-menu.show');
+        Route::put('/meal-menu', [V1\MealMenuController::class, 'save'])->name('meal-menu.save');
+        Route::delete('/meal-menu/{menu}', [V1\MealMenuController::class, 'destroy'])->name('meal-menu.destroy');
+        Route::get('/children/{child}/menu-plans', [V1\MealMenuController::class, 'childPlans'])->name('children.menu-plans.index');
+        Route::post('/children/{child}/menu-plans', [V1\MealMenuController::class, 'storeChildPlan'])->name('children.menu-plans.store');
+        Route::put('/menu-plans/{menuPlan}', [V1\MealMenuController::class, 'updateChildPlan'])->name('menu-plans.update');
+        Route::delete('/menu-plans/{menuPlan}', [V1\MealMenuController::class, 'destroyChildPlan'])->name('menu-plans.destroy');
+
+        Route::get('/web-pages/{page}', [V1\WebPageController::class, 'show'])->name('web-pages.show');
+
+        Route::get('/settings/home-actions', [V1\SettingsController::class, 'homeActions'])->name('settings.home-actions');
+        Route::put('/settings/home-actions', [V1\SettingsController::class, 'saveHomeActions'])->name('settings.home-actions.save');
+        Route::get('/settings/labels', [V1\SettingsController::class, 'labels'])->name('settings.labels');
+        Route::put('/settings/labels', [V1\SettingsController::class, 'saveLabels'])->name('settings.labels.save');
+        Route::get('/settings/print-pack', [V1\SettingsController::class, 'printPack'])->name('settings.print-pack');
+        Route::get('/settings/print-pack/pdf', [V1\SettingsController::class, 'printPackPdf'])->name('settings.print-pack.pdf');
+        Route::get('/settings/billing', [V1\SettingsController::class, 'billing'])->middleware('api.role:nursery')->name('settings.billing');
+
+        Route::get('/staff-records/{section}', [V1\StaffRecordsController::class, 'section'])->name('staff-records.section');
+        Route::middleware('api.role:nursery')->group(function () {
+            Route::get('/staff/{staff}/contract', [V1\StaffRecordsController::class, 'contract'])->name('staff.contract');
+            Route::put('/staff/{staff}/contract', [V1\StaffRecordsController::class, 'updateContract'])->name('staff.contract.update');
+            Route::get('/staff/{staff}/references', [V1\StaffRecordsController::class, 'references'])->name('staff.references');
+            Route::put('/staff/{staff}/references/{number}', [V1\StaffRecordsController::class, 'updateReference'])->whereNumber('number')->name('staff.references.update');
+        });
+
+        Route::get('/tracking/reviews/form', [V1\TrackingController::class, 'form'])->name('tracking.reviews.form');
+        Route::get('/tracking/reviews', [V1\TrackingController::class, 'reviews'])->name('tracking.reviews.index');
+        Route::post('/tracking/reviews', [V1\TrackingController::class, 'store'])->name('tracking.reviews.store');
+        Route::get('/tracking/reviews/{review}', [V1\TrackingController::class, 'show'])->name('tracking.reviews.show');
+        Route::put('/tracking/reviews/{review}', [V1\TrackingController::class, 'update'])->name('tracking.reviews.update');
+        Route::delete('/tracking/reviews/{review}', [V1\TrackingController::class, 'destroy'])->name('tracking.reviews.destroy');
+        Route::get('/tracking/{page}', [V1\TrackingController::class, 'page'])->name('tracking.page');
+
+        Route::get('/compliance/{resource}/form', [V1\ComplianceController::class, 'form'])->name('compliance.form');
+        Route::post('/compliance/policies/{id}/review', [V1\ComplianceController::class, 'reviewPolicy'])->whereNumber('id')->name('compliance.policies.review');
+        Route::get('/compliance/policies/{id}/history', [V1\ComplianceController::class, 'policyHistory'])->whereNumber('id')->name('compliance.policies.history');
+        Route::post('/compliance/{resource}', [V1\ComplianceController::class, 'store'])->name('compliance.store');
+        Route::put('/compliance/{resource}/{id?}', [V1\ComplianceController::class, 'update'])->whereNumber('id')->name('compliance.update');
+        Route::delete('/compliance/{resource}/{id}', [V1\ComplianceController::class, 'destroy'])->whereNumber('id')->name('compliance.destroy');
         Route::get('/compliance/{resource}', [V1\ComplianceController::class, 'index'])->name('compliance.index');
         Route::get('/compliance/{resource}/{id}', [V1\ComplianceController::class, 'show'])->whereNumber('id')->name('compliance.show');
 

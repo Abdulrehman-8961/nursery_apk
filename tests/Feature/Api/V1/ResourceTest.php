@@ -31,6 +31,27 @@ class ResourceTest extends TestCase
         $this->assertSame('messages', $quickActions->firstWhere('key', 'message')['module']);
     }
 
+    public function test_home_has_the_website_dashboard_figures()
+    {
+        $this->makeStaff();
+
+        $home = $this->getJson('/api/v1/home')
+            ->assertOk()
+            ->assertJsonPath('data.top_metrics.staff_count', 1)
+            ->assertJsonPath('data.top_metrics.ratio_label', '1:1')
+            ->assertJsonPath('data.top_metrics.ratio_status', 'Good')
+            ->assertJsonPath('data.room_overview.0.staff', 1)
+            ->assertJsonPath('data.room_overview.0.ratio_issue', false)
+            ->assertJsonPath('data.compliance_rows.3.label', 'Registers')
+            ->assertJsonPath('data.compliance_rows.3.status', '1 Away')
+            ->assertJsonPath('data.children.0.status', 'absent')
+            ->assertJsonPath('data.children.0.last_action.label', 'No update')
+            ->json('data');
+
+        $this->assertCount(6, $home['compliance_rows']);
+        $this->assertIsArray($home['alerts']);
+    }
+
     public function test_children_list_is_paginated()
     {
         $this->getJson('/api/v1/children?per_page=10')
@@ -122,6 +143,20 @@ class ResourceTest extends TestCase
         $this->patchJson("/api/v1/calendar/{$id}/complete")->assertOk()->assertJsonPath('data.completed', true);
         $this->getJson('/api/v1/calendar?month=2026-10')->assertOk()->assertJsonPath('data.items.0.id', $id);
         $this->deleteJson("/api/v1/calendar/{$id}")->assertOk();
+    }
+
+    public function test_calendar_includes_the_websites_automatic_events()
+    {
+        $this->child->forceFill(['booking_period_to' => '2026-11-12'])->save();
+
+        $items = collect($this->getJson('/api/v1/calendar?month=2026-11')->assertOk()->json('data.items'));
+        $booking = $items->firstWhere('key', 'booking-' . $this->child->id);
+
+        $this->assertNotNull($booking);
+        $this->assertSame('automatic', $booking['source']);
+        $this->assertNull($booking['id']);
+        $this->assertSame('2026-11-12', $booking['starts_on']);
+        $this->assertSame('Ada Lovelace booking/funding review', $booking['title']);
     }
 
     public function test_csv_export_streams_file()

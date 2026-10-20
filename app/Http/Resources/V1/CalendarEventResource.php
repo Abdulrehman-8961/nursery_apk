@@ -11,6 +11,8 @@ class CalendarEventResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'key' => 'manual-' . $this->id,
+            'source' => 'manual',
             'title' => $this->title,
             'starts_on' => optional($this->starts_on)->toDateString(),
             'ends_on' => optional($this->ends_on)->toDateString(),
