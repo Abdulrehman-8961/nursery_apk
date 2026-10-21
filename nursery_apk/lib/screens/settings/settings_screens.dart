@@ -161,15 +161,18 @@ class _CustomizeHomeScreenState extends _LoadingState<CustomizeHomeScreen> {
 
 /// The website's "Customize Labels": the choices offered in log forms, per room.
 class CustomizeLabelsScreen extends StatefulWidget {
-  const CustomizeLabelsScreen({super.key});
+  const CustomizeLabelsScreen({super.key, this.roomId, this.action});
+
+  final int? roomId;
+  final String? action;
 
   @override
   State<CustomizeLabelsScreen> createState() => _CustomizeLabelsScreenState();
 }
 
 class _CustomizeLabelsScreenState extends _LoadingState<CustomizeLabelsScreen> {
-  int? _roomId;
-  String? _action;
+  late int? _roomId = widget.roomId;
+  late String? _action = widget.action;
   final _title = TextEditingController();
   final List<Map<String, TextEditingController>> _rows = [];
   bool _allRooms = false;

@@ -11,6 +11,16 @@ use Illuminate\Http\Request;
 /** Nursery-owner only (route middleware), as on the web. */
 class FinanceController extends ApiController
 {
+    public function invoice(Payment $payment)
+    {
+        $data = $this->forwarder()->viewData(\App\Http\Controllers\BillingController::class, 'invoice', [], [$payment]);
+        return ApiResponse::success([
+            'number' => $data['invoiceNumber'], 'transaction_id' => $data['transactionId'],
+            'nursery' => $data['nursery']->only(['name', 'address', 'city', 'postal_code']),
+            'payment' => new PaymentResource($payment),
+        ]);
+    }
+
     public function summary(Request $request)
     {
         return ApiResponse::success($this->mobileData($this->mobile()->finance($request))['summary'] ?? null);

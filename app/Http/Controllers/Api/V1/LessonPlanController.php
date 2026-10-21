@@ -15,6 +15,34 @@ use Illuminate\Http\Request;
  */
 class LessonPlanController extends ApiController
 {
+    public function course(Request $request, LessonPlan $lessonPlan, ?\App\Models\LessonPlanCourse $course = null)
+    {
+        abort_unless((int) $lessonPlan->nursery_id === $this->nursery()->id, 404);
+        $method = $request->isMethod('delete') ? 'destroyCourse' : ($course ? 'updateCourse' : 'storeCourse');
+        $result = $this->forwarder()->call(WebLessonPlanController::class, $method, $request->except('_method'), [], array_filter([$lessonPlan, $course]), [], $request->method());
+        if (!$result->ok()) return $result->errorResponse();
+        return ApiResponse::success($this->payload($lessonPlan->fresh()), 'Subfolder saved.');
+    }
+
+    public function reorder(Request $request)
+    {
+        $this->forwarder()->call(WebLessonPlanController::class, 'reorder', $request->all());
+        return ApiResponse::success(null, 'Folders reordered.');
+    }
+
+    public function reorderCourses(Request $request, LessonPlan $lessonPlan)
+    {
+        abort_unless((int) $lessonPlan->nursery_id === $this->nursery()->id, 404);
+        $this->forwarder()->call(WebLessonPlanController::class, 'reorderCourses', $request->all(), [], [$lessonPlan]);
+        return ApiResponse::success(null, 'Subfolders reordered.');
+    }
+
+    public function attachment(LessonPlan $lessonPlan, int $index)
+    {
+        abort_unless((int) $lessonPlan->nursery_id === $this->nursery()->id, 404);
+        return $this->forwarder()->call(WebLessonPlanController::class, 'downloadAttachment', [], [], [$lessonPlan, 'index' => $index], [], 'GET')->response;
+    }
+
     public function index(Request $request)
     {
         return ApiResponse::list($this->mobileData($this->mobile()->lessonPlans($request))['lesson_plans'] ?? []);

@@ -46,28 +46,52 @@ class LogModuleRegistry
 
     private const TIME_KEYS =['time', 'start_time', 'end_time', 'until_time'];
 
-    private const REACTIONS = ['good', 'ok', 'poor'];
-    private const MEAL_REACTIONS = ['good', 'ok', 'poor', 'refused'];
+    private const REACTIONS = ['happy', 'smile', 'okay', 'sad'];
 
     /**
-     * Suggested choices shown as dropdowns in the app (same lists the original mobile app used).
-     * The web controllers accept these as free text, except nursing side (left/right only).
+     * Choices from the Laravel dashboard modals. Room-specific choices are loaded from /labels/{action}.
      */
     private const OPTIONS = [
-        'bottles' => ['type' => ['formula', 'breast milk', 'water', 'other'], 'unit' => ['ml', 'oz'], 'reaction' => self::MEAL_REACTIONS],
-        'diapers' => ['type' => ['wet', 'dirty', 'dry', 'mixed']],
+        'bottles' => ['unit' => ['oz', 'ml'], 'reaction' => self::REACTIONS],
+        'diapers' => ['type' => ['bm', 'bm_wet', 'wet', 'dry'], 'quantity' => ['small', 'medium', 'large'], 'stool_consistency' => ['soft', 'firm', 'loose'], 'stool_color' => ['yellow', 'brown', 'green']],
         'activities' => ['reaction' => self::REACTIONS],
-        'solids' => ['reaction' => self::MEAL_REACTIONS],
-        'cups' => ['reaction' => self::MEAL_REACTIONS],
-        'temperatures' => ['unit' => ['C', 'F']],
-        'vaccines' => ['reaction' => self::REACTIONS],
+        'solids' => ['quantity_amount' => ['little', 'some', 'most', 'all'], 'quantity_unit' => ['teaspoon(s)', 'g', 'oz', 'piece(s)', 'tbsp'], 'menu_type' => ['breakfast', 'am_snack', 'lunch', 'pm_snack', 'dinner'], 'reaction' => self::REACTIONS],
+        'cups' => ['unit' => ['oz', 'ml'], 'reaction' => self::REACTIONS],
+        'temperatures' => ['unit' => ['c', 'f']],
+        'medicines' => ['unit' => ['teaspoon(s)', 'ml', 'oz', 'unit(s)', 'drop(s)', 'tablet(s)']],
+        'vaccines' => ['name' => ['DTap', 'Hepatitis A', 'Hepatitis B (HBV)', 'Hib', 'HPV', 'Influenza', 'Meningococcal', 'Measles-Mumps-Rubella (MMR)', 'Pneumococcal (PCV)', 'Polio (IPV)', 'Rotavirus (RV)', 'Varicella (Chicken Pox)'], 'reaction' => self::REACTIONS],
         'doctor-visits' => ['reaction' => self::REACTIONS],
-        'heights' => ['unit' => ['cm']],
-        'weights' => ['unit' => ['kg']],
-        'head-sizes' => ['unit' => ['cm']],
+        'heights' => ['unit' => ['ft/in', 'inch', 'cm']],
+        'weights' => ['unit' => ['lbs', 'lbs/oz', 'kg']],
+        'head-sizes' => ['unit' => ['inch', 'cm']],
         'moods' => ['reaction' => self::REACTIONS],
-        'nursings' => ['last_side' => ['left', 'right'], 'reaction' => self::REACTIONS],
-        'baths' => ['reaction' => self::REACTIONS],
+        'nursings' => ['last_side' => ['left', 'right'], 'reaction' => ['happy', 'smile', 'neutral', 'sad']],
+        'pumpings' => ['volume' => ['10', '9', '8', '7', '6', '5', '4.5', '4', '3.5', '3', '2.5', '2', '1.5', '1', '0.5']],
+        'baths' => ['reaction' => ['happy', 'smile', 'neutral', 'sad']],
+        'observations' => ['topics' => ['Not Assessed', 'Not Observed', 'Developing', 'Not Mastered', 'Proficient', 'Advanced']],
+    ];
+
+    private const LABEL_FIELDS = [
+        'bottles' => ['bottle', 'type'], 'activities' => ['activity', 'type'], 'solids' => ['solid', 'type'],
+        'moods' => ['mood', 'type'], 'milestones' => ['milestone', 'type'], 'healths' => ['health', 'type'],
+        'cups' => ['cup', 'type'], 'baths' => ['bath', 'items'], 'needs' => ['need', 'items'], 'behaviors' => ['behavior', 'type'],
+    ];
+
+    private const DEFAULTS = [
+        'bottles' => ['quantity' => '10', 'unit' => 'oz'], 'diapers' => ['type' => 'bm'],
+        'cups' => ['quantity' => '10', 'unit' => 'oz'], 'temperatures' => ['unit' => 'f', 'value' => '95.0'],
+        'medicines' => ['unit' => 'teaspoon(s)'], 'medicine-reminders' => ['repeat' => 'once'],
+        'heights' => ['unit' => 'ft/in'], 'weights' => ['unit' => 'lbs'], 'head-sizes' => ['unit' => 'inch'],
+        'moods' => ['reaction' => 'happy'], 'nursings' => ['left_minutes' => '0', 'right_minutes' => '0', 'reaction' => 'happy'],
+        'pumpings' => ['volume' => '10', 'unit' => 'oz', 'side' => 'both'], 'baths' => ['reaction' => 'happy'],
+        'name-to-faces' => ['scope' => 'all', 'target_room' => true],
+    ];
+
+    private const MEASUREMENTS = [
+        'temperatures' => ['f' => [112, 9], 'c' => [48, 9]],
+        'heights' => ['ft/in' => [8, 11, 9], 'inch' => [80, 9, 9], 'cm' => [200, 9, 9]],
+        'weights' => ['lbs' => [200, 9, 9], 'lbs/oz' => [199, 15], 'kg' => [99, 9, 9]],
+        'head-sizes' => ['inch' => [25, 9, 9], 'cm' => [59, 9, 9]],
     ];
 
     private static ?array $cache = null;
@@ -100,23 +124,75 @@ class LogModuleRegistry
         return [
             'key' => $module['key'],
             'label' => $module['label'],
+            'form_title' => match ($module['key']) {
+                'bottles' => 'Bottle', 'diapers' => 'Diaper', 'activities' => 'Activity', 'solids' => 'Solid',
+                'cups' => 'Cup', 'photos' => 'Upload Photo', 'medicine-reminders' => 'Reminder', 'needs' => 'Need',
+                default => $module['label'],
+            },
             'group' => $module['group'],
             'entity_type' => $module['entity'],
             'time_field' => $module['time_field'],
             'requires_children' => $module['requires_children'],
             'supports_images' => isset($module['fields']['images']),
             'supports_file' => isset($module['fields']['file']),
+            'label_action' => self::LABEL_FIELDS[$module['key']][0] ?? null,
+            'label_field' => self::LABEL_FIELDS[$module['key']][1] ?? null,
+            'measurements' => self::MEASUREMENTS[$module['key']] ?? null,
+            'measurement_minimums' => $module['key'] === 'temperatures' ? ['f' => [95, 0], 'c' => [35, 0]] : null,
             'fields' => collect($module['fields'])
                 ->reject(fn ($field, $key) => in_array($key, ['child_ids', 'remove_images'], true))
                 ->map(fn ($field, $key) => array_filter([
                     'key' => $key,
+                    'label' => match ($key) {
+                        'time' => $module['key'] === 'medicine-reminders' ? 'Reminder time' : null,
+                        'name' => match ($module['key']) { 'medicines' => 'Medicine', 'medicine-reminders' => 'Reminder', 'vaccines' => 'Vaccine', default => null },
+                        'portfolio', 'add_to_portfolio' => 'Add to portfolio',
+                        'staff_only' => $module['key'] === 'messages' ? 'Only visible to staff (private)' : 'Only visible to Staff (private)',
+                        'target_room' => 'Room', 'target_playground' => 'Playground',
+                        'open_air_accident' => 'Open-Air Accident', 'diaper_cream' => 'Diaper Cream', 'diaper_leak' => 'Diaper Leak',
+                        'extra_note' => 'Note',
+                        default => null,
+                    },
                     'type' => $field['type'],
                     'options' => $field['options'] ?: null,
                     'required' => $field['required'] ?: null,
+                    'input' => self::inputFor($module['key'], $key, $field),
+                    'default' => self::DEFAULTS[$module['key']][$key] ?? (str_starts_with($key, 'duration_') ? '0' : null),
+                    'placeholder' => $module['key'] === 'vaccines' && $key === 'name' ? '--Please select--' :
+                        (in_array($key, ['quantity', 'quantity_amount', 'quantity_unit', 'menu_type', 'stool_consistency', 'stool_color'], true) ? 'Select one...' : null),
                 ], fn ($value) => $value !== null))
                 ->values()
                 ->all(),
         ];
+    }
+
+    private static function inputFor(string $module, string $key, array $field): ?string
+    {
+        if ($key === 'value' && isset(self::MEASUREMENTS[$module])) {
+            return 'measurement';
+        }
+        if (($module === 'needs' && in_array($key, ['date', 'time'], true)) ||
+            ($module === 'medicine-reminders' && in_array($key, ['date', 'daily', 'quantity', 'unit', 'note', 'extra_note', 'images'], true)) ||
+            ($module === 'medicines' && $key === 'note') ||
+            ($module === 'pumpings' && $key === 'unit') ||
+            ($module === 'name-to-faces' && $key === 'scope') ||
+            ($module === 'teethings' && $key === 'tooth_label')) {
+            return 'hidden';
+        }
+        if ($key === 'reaction') {
+            return 'reactions';
+        }
+        if ($key === 'note' && !in_array($module, ['sleeps', 'name-to-faces'], true)) {
+            return 'summary';
+        }
+        if ($field['type'] === 'string[]' || ($module === 'healths' && $key === 'type')) {
+            return 'checkboxes';
+        }
+        if (in_array($key, ['type', 'side', 'last_side'], true) && ($field['options'] || (self::LABEL_FIELDS[$module][1] ?? null) === $key) ||
+            ($key === 'unit' && in_array($module, ['temperatures', 'heights', 'weights', 'head-sizes'], true))) {
+            return 'radio';
+        }
+        return null;
     }
 
     private static function definitions(): array
@@ -239,8 +315,13 @@ class LogModuleRegistry
 
             $fields[$apiKey] = [
                 'web' => $webKey,
-                'type' => in_array($apiKey, self::MODULE_NUMBER_FIELDS[$key] ?? [], true) ? 'number' : self::typeFor($apiKey),
-                'options' => $options[$apiKey] ?? self::STRICT_OPTIONS[$key][$apiKey] ?? self::OPTIONS[$key][$apiKey] ?? [],
+                'type' => ($key === 'solids' && $apiKey === 'quantity_amount') || ($apiKey === 'value' && isset(self::MEASUREMENTS[$key]))
+                    ? 'string' : (in_array($apiKey, self::MODULE_NUMBER_FIELDS[$key] ?? [], true) ? 'number' : self::typeFor($apiKey)),
+                'options' => in_array($key, ['bottles', 'sleeps', 'activities', 'lessons'], true) && in_array($apiKey, ['duration_hours', 'duration_minutes'], true)
+                    ? array_map('strval', range(0, $apiKey === 'duration_hours' ? 23 : 59))
+                    : ($key === 'teethings' && $apiKey === 'tooth_key'
+                    ? collect(['upper_right', 'upper_left', 'lower_right', 'lower_left'])->flatMap(fn ($side) => array_map(fn ($tooth) => $side . '_' . $tooth, ['second_molar', 'first_molar', 'canine', 'lateral_incisor', 'central_incisor']))->all()
+                    : ($options[$apiKey] ?? self::STRICT_OPTIONS[$key][$apiKey] ?? self::OPTIONS[$key][$apiKey] ?? [])),
                 // Options declared on the module or in STRICT_OPTIONS are enforced; OPTIONS are suggestions.
                 'strict' => isset($options[$apiKey]) || isset(self::STRICT_OPTIONS[$key][$apiKey]),
                 'required' => in_array($webKey, self::REQUIRED_WEB_FIELDS, true),

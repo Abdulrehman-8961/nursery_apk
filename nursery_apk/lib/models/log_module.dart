@@ -6,11 +6,15 @@ import '../core/utils/json.dart';
 enum LogFieldType { integer, date, time, boolean, number, string, stringList, images, file }
 
 class LogField {
-  const LogField({required this.key, required this.type, this.options = const [], this.required = false});
+  const LogField({required this.key, required this.type, this.options = const [], this.required = false, this.input, this.defaultValue, this.label, this.placeholder = '—'});
 
   final String key;
   final LogFieldType type;
   final List<String> options;
+  final String? input;
+  final dynamic defaultValue;
+  final String? label;
+  final String placeholder;
 
   /// The server rejects the record without it (shown with " *" and checked before saving).
   final bool required;
@@ -32,6 +36,10 @@ class LogField {
     },
     options: (json['options'] as List? ?? const []).map((e) => e.toString()).toList(),
     required: asBool(json['required']),
+    input: asString(json['input']),
+    defaultValue: json['default'],
+    label: asString(json['label']),
+    placeholder: asString(json['placeholder']) ?? '—',
   );
 }
 
@@ -44,6 +52,11 @@ class LogModule {
     this.requiresChildren = true,
     this.supportsImages = false,
     this.supportsFile = false,
+    this.labelAction,
+    this.labelField,
+    this.measurements = const {},
+    this.formTitle,
+    this.measurementMinimums = const {},
   });
 
   final String key;
@@ -53,6 +66,11 @@ class LogModule {
   final bool requiresChildren;
   final bool supportsImages;
   final bool supportsFile;
+  final String? labelAction;
+  final String? labelField;
+  final Map<String, List<int>> measurements;
+  final String? formTitle;
+  final Map<String, List<int>> measurementMinimums;
 
   /// Fields the form renders itself (room_id is chosen with the children picker).
   List<LogField> get formFields => fields.where((f) => f.key != 'room_id').toList();
@@ -67,6 +85,11 @@ class LogModule {
     requiresChildren: json['requires_children'] == null ? true : asBool(json['requires_children']),
     supportsImages: asBool(json['supports_images']),
     supportsFile: asBool(json['supports_file']),
+    labelAction: asString(json['label_action']),
+    labelField: asString(json['label_field']),
+    measurements: asMap(json['measurements']).map((key, value) => MapEntry(key, asIntList(value))),
+    formTitle: asString(json['form_title']),
+    measurementMinimums: asMap(json['measurement_minimums']).map((key, value) => MapEntry(key, asIntList(value))),
   );
 }
 

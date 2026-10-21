@@ -113,7 +113,7 @@ const List<MenuSection> menuSections = [
   MenuSection('finance', 'Finance overview', Icons.payments_outlined, Tone.orange, [
     MenuEntry('Billing', Icons.credit_card, TargetType.info, 'billing', ownerOnly: true),
     MenuEntry('Parent Payments', Icons.payments_outlined, TargetType.native, 'finance', ownerOnly: true),
-    MenuEntry('Invoices', Icons.receipt_long_outlined, TargetType.native, 'finance', ownerOnly: true),
+    MenuEntry('Invoices', Icons.receipt_long_outlined, TargetType.native, 'invoices', ownerOnly: true),
     MenuEntry('Finance Funding Codes', Icons.qr_code_2, TargetType.childRecords, 'funding-codes'),
   ]),
   MenuSection('reports', 'Reports', Icons.bar_chart, Tone.blue, [

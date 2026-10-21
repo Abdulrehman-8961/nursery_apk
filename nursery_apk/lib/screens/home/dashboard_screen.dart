@@ -22,7 +22,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/month_calendar.dart';
 import '../../widgets/ref_widgets.dart';
 import '../../widgets/state_views.dart';
-import '../children/child_detail_screen.dart';
+import '../children/child_dashboard_sheet.dart';
 import '../logs/log_detail_screen.dart';
 import '../planning/calendar_screen.dart';
 import '../menu/menu_screen.dart';
@@ -48,6 +48,29 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
   ApiException? _error;
   bool _showQuickActions = true;
   int _request = 0;
+
+  Future<void> _clearLogs() async {
+    String scope = 'today';
+    List<int> selected = [];
+    final children = asMapList(_data?['children']);
+    final ok = await showDialog<bool>(context: context, builder: (dialog) => StatefulBuilder(builder: (dialog, update) => AlertDialog(
+      title: const Text('Clear dashboard logs'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('This permanently removes the selected logs and their uploaded files. Leave the child selection empty to include all children.'),
+        DropdownButtonFormField<String>(initialValue: scope, items: const [DropdownMenuItem(value: 'today', child: Text('Today')), DropdownMenuItem(value: 'all', child: Text('All dates'))], onChanged: (v) => update(() => scope = v!)),
+        for (final child in children) CheckboxListTile(title: Text('${child['name']}'), value: selected.contains(asInt(child['id'])), onChanged: (v) => update(() {
+          final id = asInt(child['id'])!; if (v == true) { selected.add(id); } else { selected.remove(id); }
+        })),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Continue'))],
+    )));
+    if (ok != true || !mounted) return;
+    if (!await confirm(context, title: 'Permanently clear these logs?', message: '${scope == 'today' ? 'Today’s' : 'All'} logs for ${selected.isEmpty ? 'all children' : '${selected.length} selected children'} will be deleted.', confirmLabel: 'Clear logs') || !mounted) return;
+    final service = context.read<NurseryService>();
+    final done = await runWithProgress(context, () => service.clearLogs(scope, childIds: selected.isEmpty ? null : selected).then((_) => true), success: 'Logs cleared');
+    if (done == true) _load();
+  }
 
   /// "Coming Up" calendar card: the month on show and its open (not completed) items.
   late DateTime _calendarMonth = DateTime(_date.year, _date.month);
@@ -194,12 +217,12 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
   }
 
   /// A child card's Photo / Meal / Sleep button, with that child already chosen.
-  Future<void> _childQuickAction(Map<String, dynamic> child, String moduleKey, String label) async {
+  Future<Map<String, dynamic>?> _childQuickAction(Map<String, dynamic> child, String moduleKey, String label) async {
     final module = await context.read<LookupProvider>().module(moduleKey);
-    if (!mounted) return;
+    if (!mounted) return null;
     if (module == null) {
       showMessage(context, '$label is not available for this account.');
-      return;
+      return null;
     }
     final saved = await showQuickActionSheet(
       context,
@@ -209,9 +232,11 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
       preset: {
         'child_ids': [asInt(child['id'])],
       },
-      roomId: _roomId,
+      roomId: asInt(child['room_id']) ?? _roomId,
     );
-    if (saved) _load();
+    if (!saved) return null;
+    await _load();
+    return asMapList(_data?['children']).where((c) => asInt(c['id']) == asInt(child['id'])).firstOrNull;
   }
 
   @override
@@ -221,6 +246,8 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          if (context.watch<AuthProvider>().isOwner) PopupMenuButton<String>(
+            onSelected: (_) => _clearLogs(), itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Clear dashboard logs'))]),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: GestureDetector(
@@ -408,6 +435,7 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveRefresh<Dash
                   _load();
                 },
                 children: asMapList(data['children']),
+                actions: asMapList(data['quick_actions']),
                 onQuick: _childQuickAction,
               ),
               SliverList.list(
@@ -650,7 +678,7 @@ class _QuickActionsCard extends StatelessWidget {
   };
 }
 
-typedef _ChildQuick = Future<void> Function(Map<String, dynamic> child, String module, String label);
+typedef _ChildQuick = Future<Map<String, dynamic>?> Function(Map<String, dynamic> child, String module, String label);
 
 class _ChildrenCard extends StatefulWidget {
   const _ChildrenCard({
@@ -659,6 +687,7 @@ class _ChildrenCard extends StatefulWidget {
     required this.roomId,
     required this.onRoom,
     required this.children,
+    required this.actions,
     required this.onQuick,
   });
 
@@ -667,6 +696,7 @@ class _ChildrenCard extends StatefulWidget {
   final int? roomId;
   final ValueChanged<int?> onRoom;
   final List<Map<String, dynamic>> children;
+  final List<Map<String, dynamic>> actions;
   final _ChildQuick onQuick;
 
   @override
@@ -816,8 +846,24 @@ class _ChildrenCardState extends State<_ChildrenCard> {
   Future<void> _open(Map<String, dynamic> child) async {
     final id = asInt(child['id']);
     if (id == null) return;
-    // Edits made there reach the dashboard through the live refresh.
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChildDetailScreen(childId: id)));
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close child panel',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 250),
+      transitionBuilder: (_, animation, _, panel) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+        child: panel,
+      ),
+      pageBuilder: (_, _, _) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 56, 12, 12),
+        child: Align(alignment: Alignment.centerRight, child: SizedBox(width: 340, height: double.infinity, child: ChildDashboardSheet(
+        child: child,
+        actions: widget.actions,
+        onQuick: (module, label) => widget.onQuick(child, module, label),
+      ))))),
+    );
   }
 
   Widget _chip(String value, String label) => ChoiceChip(

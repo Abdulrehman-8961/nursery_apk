@@ -12,6 +12,7 @@ class AppConfig {
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://nurseryflow.org/v1/api/v1',
+    // defaultValue: 'http://192.168.100.10:8000/api/v1',
     // defaultValue: 'http://192.168.100.13:8000/api/v1',
     // defaultValue: 'http://localhost/laravel/nursery/api/v1',
     // defaultValue: 'http://10.0.2.2/laravel/nursery/api/v1',

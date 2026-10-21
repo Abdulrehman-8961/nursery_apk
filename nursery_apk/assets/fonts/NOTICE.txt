@@ -1,0 +1,9 @@
+Font asset reused from public/vendor/fontawesome/webfonts/fa-solid-900.ttf.
+
+/*!
+ * Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com
+ * License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
+ * Copyright 2023 Fonticons, Inc.
+ */
+
+DashboardTitle and DashboardBody reuse the existing Fraunces and Sora font assets from public/fonts/pdf. The WOFF containers were decoded to TTF without altering glyphs. Both font families are distributed under the SIL Open Font License 1.1.

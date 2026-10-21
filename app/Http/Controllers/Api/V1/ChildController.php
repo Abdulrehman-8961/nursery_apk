@@ -14,6 +14,28 @@ use App\Support\Api\CurrentNursery;
 
 class ChildController extends ApiController
 {
+    public function form(\Illuminate\Http\Request $request)
+    {
+        $request->validate(['id' => ['nullable', 'integer']]);
+        $child = $request->integer('id') ? Child::where('nursery_id', $this->nursery()->id)->findOrFail($request->integer('id')) : null;
+        $values = $child ? $this->formDefaults($child) : [
+            'parent_receives_text_messages' => false, 'emergency_contact_receives_text_messages' => false,
+            'parent_phone_prefix' => '+44', 'emergency_contact_phone_prefix' => '+44',
+        ];
+        if ($child) {
+            $values['required_items'] = $child->requiredItems()->where('is_primary', false)->get(['id', 'name'])->toArray();
+            $values['collection_photo_url'] = \App\Support\Api\PublicFile::url($child->collection_photo_path);
+            $values['immunisation_record_url'] = \App\Support\Api\PublicFile::url($child->immunisation_record_path);
+            foreach (['allergies' => 'action_plan', 'medical_conditions' => 'emergency_care_plan'] as $section => $fileKey) {
+                $values[$section] = array_map(fn ($row) => $row + [$fileKey . '_url' => \App\Support\Api\PublicFile::url($row[$fileKey . '_path'] ?? null)], $values[$section] ?? []);
+            }
+        }
+        return ApiResponse::success([
+            'title' => 'Child profile', 'fields' => \App\Support\Api\ChildProfileForm::fields($this->nursery()),
+            'values' => $values, 'can_create' => true, 'photo_url' => $child ? \App\Support\Api\PublicFile::url($child->photo_path) : null,
+        ]);
+    }
+
     /** Web form fields stored in a column of the same name. */
     private const SCALAR_FIELDS = [
         'room_id', 'name', 'date_of_birth', 'country_of_birth', 'gender', 'first_language', 'second_language',

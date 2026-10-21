@@ -22,6 +22,8 @@ class ChildDetailResource extends JsonResource
             'collection_photo_url' => PublicFile::url($this->collection_photo_path),
             'immunisation_record_url' => PublicFile::url($this->immunisation_record_path),
             'parent_form_submitted_at' => optional($this->parent_form_submitted_at)->toIso8601String(),
+            'parent_form_url' => $this->parent_form_token && ($this->invite_parent_app || $this->allow_parent_edit)
+                ? route('parent.children.edit', ['token' => $this->parent_form_token]) : null,
             'doctors' => $this->whenLoaded('doctors', fn () => $this->doctors->map(fn ($doctor) => [
                 'id' => $doctor->id,
                 'name' => $doctor->name,

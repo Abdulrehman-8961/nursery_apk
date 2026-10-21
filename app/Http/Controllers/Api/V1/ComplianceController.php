@@ -28,6 +28,7 @@ class ComplianceController extends ApiController
 {
     /** resource => [model, order column] */
     private const RESOURCES = [
+        'risk-items' => [\App\Models\RiskAssessmentItem::class, 'sort_order'],
         'policies' => [CompliancePolicy::class, 'title'],
         'risk-assessments' => [ComplianceRiskAssessment::class, 'assessed_on'],
         'safeguarding-concerns' => [SafeguardingConcern::class, 'occurred_at'],
@@ -40,6 +41,7 @@ class ComplianceController extends ApiController
 
     public function index(ListRequest $request, string $resource)
     {
+        abort_if($resource === 'risk-items' && $request->user()->role !== 'nursery', 403);
         [$model, $orderBy] = $this->resolve($resource);
         $filters = $request->validated();
 
@@ -48,7 +50,7 @@ class ComplianceController extends ApiController
             ->when($resource === 'safeguarding-concerns' && !empty($filters['child_id']), fn ($query) => $query->where('child_id', $filters['child_id']))
             // Only the compliance injury forms, not every incident report log.
             ->when($resource === 'incident-forms', fn ($query) => $query->whereNotNull('form_status')->whereIn('record_type', ['accident', 'incident', 'existing_injury']))
-            ->orderBy($orderBy, $resource === 'policies' ? 'asc' : 'desc')
+            ->orderBy($orderBy, in_array($resource, ['policies', 'risk-items'], true) ? 'asc' : 'desc')
             ->orderByDesc('id')
             ->paginate($request->perPage());
 
@@ -76,6 +78,7 @@ class ComplianceController extends ApiController
      */
     public function form(Request $request, string $resource)
     {
+        abort_if($resource === 'risk-items' && $request->user()->role !== 'nursery', 403);
         $request->validate(['id' => ['nullable', 'integer']]);
 
         return ApiResponse::success(ComplianceForms::schema($resource, $this->nursery(), $this->record($resource, $request->integer('id') ?: null)));

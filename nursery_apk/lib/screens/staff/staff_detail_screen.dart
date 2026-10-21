@@ -10,6 +10,7 @@ import '../../widgets/async_view.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feedback.dart';
 import 'staff_form_screen.dart';
+import 'staff_documents_screen.dart';
 
 /// Pops `true` if the staff member was edited or removed.
 class StaffDetailScreen extends StatefulWidget {
@@ -46,7 +47,11 @@ class _StaffDetailScreenState extends State<StaffDetailScreen> {
                 tooltip: 'Edit',
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () async {
-                  final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => StaffFormScreen(staff: _staff)));
+                  final saved = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => StaffFormScreen(staff: _staff),
+                    ),
+                  );
                   if (saved == true) {
                     _changed = true;
                     _view.currentState?.reload();
@@ -93,17 +98,49 @@ class _StaffDetailScreenState extends State<StaffDetailScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 Center(
-                  child: PersonAvatar(name: s.name, url: s.profileImageUrl, radius: 44),
+                  child: PersonAvatar(
+                    name: s.name,
+                    url: s.profileImageUrl,
+                    radius: 44,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Center(child: Text(s.name, style: Theme.of(context).textTheme.headlineSmall)),
-                Center(child: Text(s.isOwner ? 'Nursery owner' : (d('job_title') ?? 'Staff'))),
+                Center(
+                  child: Text(
+                    s.name,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    s.isOwner ? 'Nursery owner' : (d('job_title') ?? 'Staff'),
+                  ),
+                ),
                 const SectionHeader('Contact'),
+                if (!s.isOwner &&
+                    (canManage ||
+                        context.read<AuthProvider>().user?.id ==
+                            widget.staffId))
+                  ListTile(
+                    leading: const Icon(Icons.folder_outlined),
+                    title: const Text('Documents'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            StaffDocumentsScreen(staffId: widget.staffId),
+                      ),
+                    ),
+                  ),
                 InfoCard(
                   children: [
                     InfoRow('Email', s.email, icon: Icons.email_outlined),
                     InfoRow('Phone', d('phone'), icon: Icons.phone_outlined),
-                    InfoRow('Rooms', s.rooms.map((r) => r.name).join(', '), icon: Icons.meeting_room_outlined),
+                    InfoRow(
+                      'Rooms',
+                      s.rooms.map((r) => r.name).join(', '),
+                      icon: Icons.meeting_room_outlined,
+                    ),
                   ],
                 ),
                 if (s.details.isNotEmpty || s.dbsExpiryDate != null) ...[
@@ -114,12 +151,30 @@ class _StaffDetailScreenState extends State<StaffDetailScreen> {
                       InfoRow('Employment', d('employment_type')),
                       InfoRow('Qualification', d('qualification')),
                       InfoRow('DBS number', d('dbs_number')),
-                      InfoRow('DBS expiry', s.dbsExpiryDate == null ? null : Fmt.date(DateTime.tryParse(s.dbsExpiryDate!))),
-                      InfoRow('Training expiry', s.trainingExpiryDate == null ? null : Fmt.date(DateTime.tryParse(s.trainingExpiryDate!))),
-                      InfoRow('First aid expiry', d('paediatric_first_aid_expiry')),
+                      InfoRow(
+                        'DBS expiry',
+                        s.dbsExpiryDate == null
+                            ? null
+                            : Fmt.date(DateTime.tryParse(s.dbsExpiryDate!)),
+                      ),
+                      InfoRow(
+                        'Training expiry',
+                        s.trainingExpiryDate == null
+                            ? null
+                            : Fmt.date(
+                                DateTime.tryParse(s.trainingExpiryDate!),
+                              ),
+                      ),
+                      InfoRow(
+                        'First aid expiry',
+                        d('paediatric_first_aid_expiry'),
+                      ),
                       InfoRow(
                         'Emergency contact',
-                        [d('emergency_contact_name'), d('emergency_contact_phone')].whereType<String>().join(' · '),
+                        [
+                          d('emergency_contact_name'),
+                          d('emergency_contact_phone'),
+                        ].whereType<String>().join(' · '),
                       ),
                     ],
                   ),

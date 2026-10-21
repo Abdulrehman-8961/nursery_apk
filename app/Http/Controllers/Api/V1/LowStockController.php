@@ -18,6 +18,13 @@ use Illuminate\Http\Request;
  */
 class LowStockController extends ApiController
 {
+    public function reorder(Request $request)
+    {
+        $list = $this->draftList($request);
+        $this->forwarder()->call(WebLowStockController::class, 'reorderItems', $request->all(), [], [$list]);
+        return $this->current($request, 'Items reordered.');
+    }
+
     public function index(Request $request)
     {
         $this->draftList($request);

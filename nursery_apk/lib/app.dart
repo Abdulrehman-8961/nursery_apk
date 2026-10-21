@@ -38,16 +38,19 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   AuthStatus? _last;
+  int? _lastUser;
 
   @override
   Widget build(BuildContext context) {
-    final status = context.select<AuthProvider, AuthStatus>((a) => a.status);
-    if (_last != null && _last != status) {
+    final auth = context.watch<AuthProvider>();
+    final status = auth.status;
+    if (_last != null && (_last != status || _lastUser != auth.user?.id)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
       });
     }
     _last = status;
+    _lastUser = auth.user?.id;
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
@@ -55,7 +58,9 @@ class _AuthGateState extends State<_AuthGate> {
         AuthStatus.unknown => const SplashScreen(key: ValueKey('splash')),
         AuthStatus.unauthenticated => const LoginScreen(key: ValueKey('login')),
         AuthStatus.blocked => const BlockedScreen(key: ValueKey('blocked')),
-        AuthStatus.authenticated => const HomeShell(key: ValueKey('home')),
+        AuthStatus.authenticated => HomeShell(
+          key: ValueKey('home-${auth.user?.id}'),
+        ),
       },
     );
   }

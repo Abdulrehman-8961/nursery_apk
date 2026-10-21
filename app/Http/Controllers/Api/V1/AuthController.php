@@ -19,6 +19,19 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends ApiController
 {
+    public function switchStaff(Request $request, User $target)
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'staff' && $target->role === 'staff' && (int) $user->nursery_id === (int) $target->nursery_id, 403);
+        $request->validate(['password' => ['required', 'string']]);
+        if (!Hash::check($request->input('password'), $target->password)) {
+            throw ValidationException::withMessages(['password' => ['The password is incorrect.']]);
+        }
+        $token = $target->createToken('NurseryFlow Mobile')->plainTextToken;
+        $user->currentAccessToken()?->delete();
+        return ApiResponse::success($this->sessionPayload($target, $token), 'Staff account changed.');
+    }
+
     public function login(LoginRequest $request)
     {
         $validated = $request->validated();

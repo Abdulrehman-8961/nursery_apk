@@ -83,6 +83,12 @@ class LogRecordResource extends JsonResource
                 continue;
             }
 
+            if (in_array($key, ['duration_hours', 'duration_minutes'], true) && in_array('duration_minutes', $fillable, true)) {
+                $minutes = (int) $record->duration_minutes;
+                $values[$key] = $key === 'duration_hours' ? intdiv($minutes, 60) : $minutes % 60;
+                continue;
+            }
+
             if ($key === 'date' && !in_array($field['attribute'], $fillable, true)) {
                 $values[$key] = $timeValue instanceof CarbonInterface ? $timeValue->toDateString() : null;
                 continue;

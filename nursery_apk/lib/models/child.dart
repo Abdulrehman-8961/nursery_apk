@@ -54,7 +54,12 @@ class ChildSummary {
     if (value is! List) return const [];
     return value
         .map((a) {
-          if (a is Map) return asString(a['label']) ?? asString(a['name']) ?? asString(a['text']) ?? a.values.join(' ');
+          if (a is Map) {
+            return asString(a['label']) ??
+                asString(a['name']) ??
+                asString(a['text']) ??
+                a.values.join(' ');
+          }
           return a.toString();
         })
         .whereType<String>()
@@ -80,7 +85,12 @@ class RequiredFile {
 }
 
 class RequiredItem {
-  const RequiredItem({required this.id, required this.name, this.isPrimary = false, this.files = const []});
+  const RequiredItem({
+    required this.id,
+    required this.name,
+    this.isPrimary = false,
+    this.files = const [],
+  });
 
   final int id;
   final String name;
@@ -97,12 +107,19 @@ class RequiredItem {
 
 /// Full child profile. [profile] keeps the raw API fields (same names the update endpoint accepts).
 class ChildDetail {
-  const ChildDetail({required this.summary, required this.profile, this.doctors = const [], this.requiredItems = const []});
+  const ChildDetail({
+    required this.summary,
+    required this.profile,
+    this.doctors = const [],
+    this.requiredItems = const [],
+    this.parentFormUrl,
+  });
 
   final ChildSummary summary;
   final Map<String, dynamic> profile;
   final List<Map<String, dynamic>> doctors;
   final List<RequiredItem> requiredItems;
+  final String? parentFormUrl;
 
   int get id => summary.id;
 
@@ -110,6 +127,9 @@ class ChildDetail {
     summary: ChildSummary.fromJson(json),
     profile: asMap(json['profile']),
     doctors: asMapList(json['doctors']),
-    requiredItems: asMapList(json['required_items']).map(RequiredItem.fromJson).toList(),
+    requiredItems: asMapList(
+      json['required_items'],
+    ).map(RequiredItem.fromJson).toList(),
+    parentFormUrl: asString(json['parent_form_url']),
   );
 }

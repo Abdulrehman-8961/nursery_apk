@@ -75,6 +75,26 @@ class ComplianceForms
             ->values()
             ->all();
 
+        if ($resource === 'risk-assessments') {
+            if ($record) {
+                $fields = [
+                    ['key' => 'status', 'label' => 'Status', 'type' => 'choice', 'required' => true, 'options' => ['draft' => 'Draft', 'completed' => 'Completed']],
+                    ['key' => 'notes', 'label' => 'Notes', 'type' => 'multiline'],
+                    ['key' => 'items', 'label' => 'Checklist', 'type' => 'group', 'fields' => $record->items()->orderBy('sort_order')->get()->map(fn ($item) => [
+                        'key' => (string) $item->id, 'label' => $item->category . ': ' . $item->checklist_item, 'type' => 'group', 'fields' => [
+                            ['key' => 'checked', 'label' => 'Checked', 'type' => 'bool'],
+                            ['key' => 'action_taken', 'label' => 'Action taken', 'type' => 'multiline'],
+                        ],
+                    ])->all()],
+                ];
+            } else {
+                $fields[2]['options'] = collect(config('compliance_risk_templates.additional'))->flatMap(fn ($group) => $group['types'])->all();
+            }
+        }
+        if ($resource === 'evacuation-maps' && $record) {
+            $fields = array_values(array_filter($fields, fn ($field) => $field['key'] !== 'map'));
+        }
+
         return [
             'resource' => $resource,
             'title' => $definition['title'],
@@ -84,7 +104,9 @@ class ComplianceForms
             'owner_only' => $definition['owner_only'] ?? false,
             'pdf' => $definition['pdf'] ?? null,
             'extra_pdfs' => $definition['extra_pdfs'] ?? [],
-            'help' => $definition['help'] ?? null,
+            'help' => $resource === 'evacuation-maps' && $record
+                ? 'Edit the current map details and review dates. Add a map to create a new version.'
+                : ($definition['help'] ?? null),
             'fields' => $fields,
             'values' => $record ? ($definition['values'])($record) : ($definition['defaults'] ?? fn () => [])($nursery),
         ];
@@ -105,6 +127,28 @@ class ComplianceForms
         $yesNo = fn (string $key, string $label) => ['key' => $key, 'label' => $label, 'type' => 'bool'];
 
         return [
+            'risk-items' => [
+                'model' => RiskAssessmentItem::class, 'title' => 'Risk assessment item', 'owner_only' => true,
+                'store' => [\App\Http\Controllers\RiskAssessmentItemController::class, 'store'],
+                'update' => [\App\Http\Controllers\RiskAssessmentItemController::class, 'update'],
+                'destroy' => [\App\Http\Controllers\RiskAssessmentItemController::class, 'destroy'],
+                'fields' => [['key' => 'title', 'label' => 'Title', 'type' => 'text', 'required' => true], $yesNo('is_active', 'Active')],
+                'defaults' => fn () => ['is_active' => true],
+                'values' => fn ($item) => ['title' => $item->title, 'is_active' => (bool) $item->is_active],
+            ],
+            'risk-assessments' => [
+                'model' => \App\Models\ComplianceRiskAssessment::class, 'title' => 'Compliance risk assessment', 'pdf' => 'risk-assessment.pdf',
+                'store' => [\App\Http\Controllers\ComplianceRiskAssessmentController::class, 'store'],
+                'update' => [\App\Http\Controllers\ComplianceRiskAssessmentController::class, 'update'],
+                'fields' => [
+                    ['key' => 'frequency', 'label' => 'Frequency', 'type' => 'choice', 'required' => true, 'options' => ['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'annual' => 'Annual', 'additional' => 'Additional']],
+                    ['key' => 'assessed_on', 'label' => 'Assessment date', 'type' => 'date', 'required' => true],
+                    ['key' => 'additional_type', 'label' => 'Additional assessment type (when applicable)', 'type' => 'choice'],
+                    ['key' => 'context', 'label' => 'Context', 'type' => 'text'],
+                ],
+                'defaults' => fn () => ['frequency' => 'daily', 'assessed_on' => now()->toDateString()],
+                'values' => fn ($record) => ['status' => $record->status, 'notes' => $record->notes, 'items' => (object) $record->items()->get()->mapWithKeys(fn ($item) => [(string) $item->id => ['checked' => (bool) $item->checked, 'action_taken' => $item->action_taken]])->all()],
+            ],
             'policies' => [
                 'model' => CompliancePolicy::class,
                 'title' => 'Policy',
@@ -272,7 +316,9 @@ class ComplianceForms
                 'model' => FireEvacuationMapVersion::class,
                 'title' => 'Evacuation map',
                 'store' => [FireEvacuationMapController::class, 'store'],
-                'help' => 'Saving creates a new version; older versions stay in the history on the website.',
+                'update' => [FireEvacuationMapController::class, 'update'],
+                'pdf' => 'evacuation-map.pdf',
+                'help' => 'Saving creates a new version; earlier versions remain available in Evacuation maps.',
                 'fields' => [
                     ['key' => 'map', 'label' => 'Map file (PDF or image)', 'type' => 'file'],
                     ['key' => 'details', 'label' => 'Site map details', 'type' => 'group', 'fields' => collect(config('fire_safety.map_fields'))
@@ -286,7 +332,10 @@ class ComplianceForms
                         ->where('is_current', true)->value('details') ?? []),
                     'review_date' => now()->toDateString(),
                 ],
-                'values' => fn () => [],
+                'values' => fn (FireEvacuationMapVersion $map) => [
+                    'details' => (object) ($map->details ?? []), 'review_date' => self::date($map->review_date),
+                    'next_review_date' => self::date($map->next_review_date), 'review_notes' => $map->review_notes,
+                ],
             ],
 
             'incident-forms' => [

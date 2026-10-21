@@ -7,6 +7,7 @@ import '../../providers/lookup_provider.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/ref_widgets.dart';
 import 'profile_screen.dart';
+import '../staff/staff_list_screen.dart';
 
 /// Bottom sheet opened from the avatar / Profile tab: who is signed in, Home and Logout.
 Future<void> showProfileSheet(BuildContext context, {VoidCallback? onHome}) {
@@ -25,32 +26,70 @@ Future<void> showProfileSheet(BuildContext context, {VoidCallback? onHome}) {
               Row(
                 children: [
                   const Expanded(
-                    child: Text('Profile', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    child: Text(
+                      'Profile',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const ToneIcon(Icons.person, tone: Tone.teal),
-                title: Text(user?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(
+                  user?.name ?? '',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
                 subtitle: Text(user?.email ?? ''),
                 trailing: IconButton(
                   tooltip: 'Edit profile',
-                  icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.primary,
+                  ),
                   onPressed: () {
                     Navigator.pop(sheetContext);
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileScreen(),
+                      ),
+                    );
                   },
                 ),
               ),
               const Divider(),
+              if (user?.role == 'staff')
+                ListTile(
+                  leading: const Icon(Icons.switch_account_outlined),
+                  title: const Text('Switch staff account'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const StaffListScreen(switchAccount: true),
+                      ),
+                    );
+                  },
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const ToneIcon(Icons.home, tone: Tone.teal),
-                title: Text(user?.role ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${auth.nursery?.name ?? 'Dashboard'} · Dashboard and nursery overview'),
+                title: Text(
+                  user?.role ?? '',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  '${auth.nursery?.name ?? 'Dashboard'} · Dashboard and nursery overview',
+                ),
               ),
               const SizedBox(height: 12),
               Padding(

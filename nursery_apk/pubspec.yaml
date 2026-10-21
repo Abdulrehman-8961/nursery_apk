@@ -71,6 +71,23 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    - family: DashboardTitle
+      fonts:
+        - asset: assets/fonts/fraunces-latin-700-normal.ttf
+          weight: 700
+    - family: DashboardBody
+      fonts:
+        - asset: assets/fonts/sora-latin-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/sora-latin-600-normal.ttf
+          weight: 600
+        - asset: assets/fonts/sora-latin-700-normal.ttf
+          weight: 700
+    - family: DashboardIcons
+      fonts:
+        - asset: assets/fonts/fa-solid-900.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -18,6 +18,9 @@ class ExportController extends ApiController
 {
     /** key => [controller, method, model class for {id} or null] */
     private const EXPORTS = [
+        'staff-document' => [Web\StaffDocumentController::class, 'download', Models\StaffDocument::class],
+        'evacuation-map.pdf' => [Web\FireEvacuationMapController::class, 'downloadPdf', Models\FireEvacuationMapVersion::class],
+        'evacuation-map-file' => [Web\FireEvacuationMapController::class, 'viewFile', Models\FireEvacuationMapVersion::class],
         'children.csv' => [Web\ChildController::class, 'exportCsv', null],
         'children.pdf' => [Web\ChildController::class, 'exportPdf', null],
         'child-profile.pdf' => [Web\ChildController::class, 'downloadProfile', Models\Child::class],
@@ -76,6 +79,16 @@ class ExportController extends ApiController
 
     public function download(Request $request, string $key, ?int $id = null)
     {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        if (in_array($key, ['reports.attendance.csv', 'reports.summary.csv'], true)) {
+            $request->query->add(array_filter([
+                'date_from' => $request->query('date_from', $request->query('from')),
+                'date_to' => $request->query('date_to', $request->query('to')),
+            ], fn ($value) => $value !== null));
+        }
         abort_unless(isset(self::EXPORTS[$key]), 404, 'Unknown export.');
         [$controller, $method, $modelClass] = self::EXPORTS[$key];
 

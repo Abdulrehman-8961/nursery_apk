@@ -104,6 +104,8 @@ class WeeklyPlanController extends Controller
         $validated = $request->validate([
             'weekly_plan_id' => ['required', 'integer', 'exists:weekly_plans,id'],
             'cells' => ['required', 'array'],
+            'cells.*.*.content' => ['nullable', 'string', 'max:5000'],
+            'cells.*.*.responsible_user_id' => ['nullable', 'integer'],
             'cells.*.*.learning_areas' => ['nullable', 'array'],
             'cells.*.*.learning_areas.*' => ['string', 'max:120'],
             'cells.*.*.activity' => ['nullable', 'string', 'max:120'],

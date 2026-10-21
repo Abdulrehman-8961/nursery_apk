@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
@@ -37,7 +38,9 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
 
   Future<void> _edit() async {
     if (_child == null) return;
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ChildFormScreen(child: _child)));
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ChildFormScreen(child: _child)),
+    );
     if (saved == true) {
       _changed = true;
       if (mounted) context.read<LookupProvider>().invalidate(children: true);
@@ -54,7 +57,11 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
     if (!ok || !mounted) return;
     final service = context.read<NurseryService>();
     final lookups = context.read<LookupProvider>();
-    final done = await runWithProgress(context, () => service.deleteChild(widget.childId).then((_) => true), success: 'Child deleted');
+    final done = await runWithProgress(
+      context,
+      () => service.deleteChild(widget.childId).then((_) => true),
+      success: 'Child deleted',
+    );
     if (done == true && mounted) {
       lookups.invalidate(children: true);
       Navigator.of(context).pop(true);
@@ -74,7 +81,10 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
     return null;
   }
 
-  Future<void> _quickLog(String moduleKey, {Map<String, dynamic> extra = const {}}) async {
+  Future<void> _quickLog(
+    String moduleKey, {
+    Map<String, dynamic> extra = const {},
+  }) async {
     final module = await context.read<LookupProvider>().module(moduleKey);
     if (module == null || !mounted) return;
     await Navigator.of(context).push<bool>(
@@ -95,15 +105,21 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
   void _openLogs() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            ChildDayLogsScreen(childId: widget.childId, childName: _child?.summary.name ?? 'Child', roomId: _child?.summary.roomId),
+        builder: (_) => ChildDayLogsScreen(
+          childId: widget.childId,
+          childName: _child?.summary.name ?? 'Child',
+          roomId: _child?.summary.roomId,
+        ),
       ),
     );
   }
 
   Future<void> _downloadPdf(String key) async {
     final ops = context.read<OperationsService>();
-    final path = await runWithProgress(context, () => ops.downloadExport(key, id: widget.childId));
+    final path = await runWithProgress(
+      context,
+      () => ops.downloadExport(key, id: widget.childId),
+    );
     if (path != null) await OpenFilex.open(path);
   }
 
@@ -113,7 +129,10 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
       return;
     }
     final service = context.read<NurseryService>();
-    final path = await runWithProgress(context, () => service.downloadRequiredFile(file.id!, file.name));
+    final path = await runWithProgress(
+      context,
+      () => service.downloadRequiredFile(file.id!, file.name),
+    );
     if (path != null) await OpenFilex.open(path);
   }
 
@@ -129,7 +148,11 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
         appBar: AppBar(
           title: Text(_child?.summary.name ?? 'Child'),
           actions: [
-            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: _edit),
+            IconButton(
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _edit,
+            ),
             PopupMenuButton<String>(
               onSelected: (v) => switch (v) {
                 'pdf' => _downloadPdf('child-profile.pdf'),
@@ -148,7 +171,10 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
         body: AsyncView<ChildDetail>(
           key: _view,
           load: () async {
-            final results = await Future.wait<Object?>([service.child(widget.childId), _loadSignedIn(service)]);
+            final results = await Future.wait<Object?>([
+              service.child(widget.childId),
+              _loadSignedIn(service),
+            ]);
             final child = results[0] as ChildDetail;
             if (mounted) {
               setState(() {
@@ -158,8 +184,13 @@ class _ChildDetailScreenState extends State<ChildDetailScreen> {
             }
             return child;
           },
-          builder: (context, child, _) =>
-              _ChildBody(child: child, signedIn: _signedIn, onQuickLog: _quickLog, onOpenLogs: _openLogs, onOpenFile: _openFile),
+          builder: (context, child, _) => _ChildBody(
+            child: child,
+            signedIn: _signedIn,
+            onQuickLog: _quickLog,
+            onOpenLogs: _openLogs,
+            onOpenFile: _openFile,
+          ),
         ),
       ),
     );
@@ -177,7 +208,8 @@ class _ChildBody extends StatelessWidget {
 
   final ChildDetail child;
   final bool? signedIn;
-  final Future<void> Function(String module, {Map<String, dynamic> extra}) onQuickLog;
+  final Future<void> Function(String module, {Map<String, dynamic> extra})
+  onQuickLog;
   final VoidCallback onOpenLogs;
   final ValueChanged<RequiredFile> onOpenFile;
 
@@ -206,21 +238,33 @@ class _ChildBody extends StatelessWidget {
                       s.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       [
                         s.roomName ?? 'No room',
-                        str('age') ?? (s.dateOfBirth == null ? null : 'Born ${Fmt.date(s.dateOfBirth)}'),
+                        str('age') ??
+                            (s.dateOfBirth == null
+                                ? null
+                                : 'Born ${Fmt.date(s.dateOfBirth)}'),
                       ].whereType<String>().join(' · '),
-                      style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     switch (signedIn) {
                       true => const StatusPill('Present', tone: Tone.green),
                       false => const StatusPill('Absent', tone: Tone.slate),
-                      null => const StatusPill('Checking status…', tone: Tone.slate),
+                      null => const StatusPill(
+                        'Checking status…',
+                        tone: Tone.slate,
+                      ),
                     },
                   ],
                 ),
@@ -238,25 +282,41 @@ class _ChildBody extends StatelessWidget {
                   icon: Icons.logout,
                   label: 'Sign out',
                   tone: Tone.orange,
-                  onTap: () => onQuickLog('attendance', extra: {'type': 'sign_out'}),
+                  onTap: () =>
+                      onQuickLog('attendance', extra: {'type': 'sign_out'}),
                 ),
                 false => _ActionTile(
                   icon: Icons.login,
                   label: 'Sign in',
                   tone: Tone.green,
-                  onTap: () => onQuickLog('attendance', extra: {'type': 'sign_in'}),
+                  onTap: () =>
+                      onQuickLog('attendance', extra: {'type': 'sign_in'}),
                 ),
                 // Status still loading: no button until we know which one is valid.
-                null => const _ActionTile(icon: Icons.how_to_reg_outlined, label: 'Attendance', tone: Tone.slate),
+                null => const _ActionTile(
+                  icon: Icons.how_to_reg_outlined,
+                  label: 'Attendance',
+                  tone: Tone.slate,
+                ),
               },
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _ActionTile(icon: Icons.photo_camera_outlined, label: 'Photo', tone: Tone.blue, onTap: () => onQuickLog('photos')),
+              child: _ActionTile(
+                icon: Icons.photo_camera_outlined,
+                label: 'Photo',
+                tone: Tone.blue,
+                onTap: () => onQuickLog('photos'),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _ActionTile(icon: Icons.history, label: 'All logs', tone: Tone.purple, onTap: onOpenLogs),
+              child: _ActionTile(
+                icon: Icons.history,
+                label: 'All logs',
+                tone: Tone.purple,
+                onTap: onOpenLogs,
+              ),
             ),
           ],
         ),
@@ -271,16 +331,27 @@ class _ChildBody extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.medical_information, color: scheme.onErrorContainer),
+                      Icon(
+                        Icons.medical_information,
+                        color: scheme.onErrorContainer,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Medical alerts',
-                        style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: scheme.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  ...s.medicalAlerts.map((a) => Text('• $a', style: TextStyle(color: scheme.onErrorContainer))),
+                  ...s.medicalAlerts.map(
+                    (a) => Text(
+                      '• $a',
+                      style: TextStyle(color: scheme.onErrorContainer),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -293,29 +364,73 @@ class _ChildBody extends StatelessWidget {
             InfoRow('Age', str('age')),
             InfoRow('First language', str('first_language')),
             InfoRow('Country of birth', str('country_of_birth')),
-            InfoRow('Toilet trained', asBool(p['child_toilet_trained']) ? 'Yes' : 'No'),
+            InfoRow(
+              'Toilet trained',
+              asBool(p['child_toilet_trained']) ? 'Yes' : 'No',
+            ),
             InfoRow('Booking from', str('booking_period_from')),
             InfoRow('Booking to', str('booking_period_to')),
           ],
         ),
         const SectionHeader('Parent / guardian'),
+        if (child.parentFormUrl != null)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.link),
+            label: const Text('Copy parent enrolment link'),
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: child.parentFormUrl!),
+              );
+              if (context.mounted) {
+                showMessage(context, 'Parent enrolment link copied');
+              }
+            },
+          ),
         InfoCard(
           children: [
             InfoRow('Name', s.parentName, icon: Icons.person_outline),
-            InfoRow('Relationship', str('parent_relationship'), icon: Icons.family_restroom),
+            InfoRow(
+              'Relationship',
+              str('parent_relationship'),
+              icon: Icons.family_restroom,
+            ),
             InfoRow('Email', s.parentEmail, icon: Icons.email_outlined),
             InfoRow('Phone', s.parentPhone, icon: Icons.phone_outlined),
-            InfoRow('Address', str('parent_address'), icon: Icons.home_outlined),
-            InfoRow('SMS updates', asBool(p['parent_receives_text_messages']) ? 'Yes' : 'No', icon: Icons.sms_outlined),
+            InfoRow(
+              'Address',
+              str('parent_address'),
+              icon: Icons.home_outlined,
+            ),
+            InfoRow(
+              'SMS updates',
+              asBool(p['parent_receives_text_messages']) ? 'Yes' : 'No',
+              icon: Icons.sms_outlined,
+            ),
           ],
         ),
         const SectionHeader('Emergency & collection'),
         InfoCard(
           children: [
-            InfoRow('Emergency contact', s.emergencyContactName, icon: Icons.contact_emergency_outlined),
-            InfoRow('Emergency phone', s.emergencyContactPhone, icon: Icons.phone_outlined),
-            InfoRow('Collected by', str('collection_name'), icon: Icons.directions_walk),
-            InfoRow('Collector phone', str('collection_phone'), icon: Icons.phone_outlined),
+            InfoRow(
+              'Emergency contact',
+              s.emergencyContactName,
+              icon: Icons.contact_emergency_outlined,
+            ),
+            InfoRow(
+              'Emergency phone',
+              s.emergencyContactPhone,
+              icon: Icons.phone_outlined,
+            ),
+            InfoRow(
+              'Collected by',
+              str('collection_name'),
+              icon: Icons.directions_walk,
+            ),
+            InfoRow(
+              'Collector phone',
+              str('collection_phone'),
+              icon: Icons.phone_outlined,
+            ),
           ],
         ),
         const SectionHeader('Health'),
@@ -323,10 +438,29 @@ class _ChildBody extends StatelessWidget {
           children: [
             InfoRow('Medical notes', str('medical_notes')),
             InfoRow('Immunised', asBool(p['is_immunised']) ? 'Yes' : 'No'),
-            InfoRow('Allergies', asMapList(p['allergies']).map((a) => a['name']).whereType<String>().join(', ')),
-            InfoRow('Conditions', asMapList(p['medical_conditions']).map((a) => a['name']).whereType<String>().join(', ')),
-            InfoRow('Medication', asMapList(p['medications']).map((a) => a['name']).whereType<String>().join(', ')),
-            for (final d in child.doctors) InfoRow('Doctor', [d['name'], d['phone']].whereType<String>().join(' · ')),
+            InfoRow(
+              'Allergies',
+              asMapList(
+                p['allergies'],
+              ).map((a) => a['name']).whereType<String>().join(', '),
+            ),
+            InfoRow(
+              'Conditions',
+              asMapList(
+                p['medical_conditions'],
+              ).map((a) => a['name']).whereType<String>().join(', '),
+            ),
+            InfoRow(
+              'Medication',
+              asMapList(
+                p['medications'],
+              ).map((a) => a['name']).whereType<String>().join(', '),
+            ),
+            for (final d in child.doctors)
+              InfoRow(
+                'Doctor',
+                [d['name'], d['phone']].whereType<String>().join(' · '),
+              ),
           ],
         ),
         if (child.requiredItems.isNotEmpty) ...[
@@ -335,13 +469,22 @@ class _ChildBody extends StatelessWidget {
             (item) => Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ExpansionTile(
-                leading: Icon(item.files.isEmpty ? Icons.folder_off_outlined : Icons.folder_outlined),
+                leading: Icon(
+                  item.files.isEmpty
+                      ? Icons.folder_off_outlined
+                      : Icons.folder_outlined,
+                ),
                 title: Text(item.name.isEmpty ? 'Document' : item.name),
-                subtitle: Text('${item.files.length} file(s)${item.isPrimary ? ' · ID' : ''}'),
+                subtitle: Text(
+                  '${item.files.length} file(s)${item.isPrimary ? ' · ID' : ''}',
+                ),
                 children: item.files
                     .map(
-                      (f) =>
-                          ListTile(leading: const Icon(Icons.insert_drive_file_outlined), title: Text(f.name), onTap: () => onOpenFile(f)),
+                      (f) => ListTile(
+                        leading: const Icon(Icons.insert_drive_file_outlined),
+                        title: Text(f.name),
+                        onTap: () => onOpenFile(f),
+                      ),
                     )
                     .toList(),
               ),
@@ -356,7 +499,12 @@ class _ChildBody extends StatelessWidget {
 /// Square pastel button (icon over label), as in the dashboard quick actions.
 /// Without [onTap] it is shown greyed out.
 class _ActionTile extends StatelessWidget {
-  const _ActionTile({required this.icon, required this.label, required this.tone, this.onTap});
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.tone,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -388,7 +536,10 @@ class _ActionTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
                 ),
               ],
             ),

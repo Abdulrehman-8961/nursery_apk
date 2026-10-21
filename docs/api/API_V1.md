@@ -1,5 +1,24 @@
 # NurseryFlow Mobile API v1
 
+## Mobile parity additions
+
+All paths below are relative to `/api/v1` and require an authenticated nursery/staff account.
+
+- `GET /children/form?id={child}` describes the complete native enrolment form. Omit `id` to create a child. Save through the existing `POST /children` or `PUT /children/{child}` endpoints. Nested medical, consent, booking and document fields use the website's field names. Multipart updates preserve explicit clears as well as nested files.
+- `GET /reports/{report}` returns the website's filter options, displayed table cells and pagination (`filters`, `tables`, `page`, `last_page`). Supported mobile reports are attendance, child-logs, staff-activity, incidents, medical-events, sleep, meals-intake, risk-compliance and parent-communication. Send `from`, `to`, `page`, and the filter keys returned by the endpoint. Export queries use the same filters; attendance and summary exports also accept `from`/`to` aliases for `date_from`/`date_to`.
+- `GET/POST /staff/{staff}/documents` lists/uploads documents; `DELETE /staff-documents/{document}` removes one. Owners manage documents; staff can read their own permitted categories. Download using `GET /exports/staff-document/{document}`.
+- Weekly categories: `GET/POST /schedule/weekly/categories`, `PUT/DELETE /schedule/weekly/categories/{category}`, and `POST /schedule/weekly/categories/reorder`. Supply `weekly_plan_id` when listing/creating/reordering; reorder uses `ids`. `GET /schedule/weekly` includes learning-area, activity and staff options. `POST /schedule/weekly/{plan}/share` returns the public read-only share URL.
+- Curriculum: `POST /lesson-plans/{plan}/courses`, `PUT/DELETE /lesson-plans/{plan}/courses/{course}`, `POST /lesson-plans/reorder`, `POST /lesson-plans/{plan}/courses/reorder`, and `GET /lesson-plans/{plan}/attachments/{index}`. Reordering uses `ordered_ids`; attachment indices are zero-based.
+- `POST /stock/low-stock/items/reorder` reorders the current user's draft using `ordered_ids`.
+- `/compliance/risk-items` supports owner-only checklist-item management; `/compliance/risk-assessments` supports creating a draft and then completing its generated checklist. Both use the existing compliance list/form/write routes. Checklist entries are keyed by their stored item IDs.
+- Evacuation-map lists include current and previous versions. Current versions support review/detail edits; new uploads create a version. Download a PDF via `/exports/evacuation-map.pdf/{map}` or the original via `/exports/evacuation-map-file/{map}`.
+- Owner-only `GET /finance/invoices/{payment}` returns invoice number, nursery, payment and transaction details.
+- Owner-only `GET /nursery/form` and `PUT /nursery` support nursery details, logo, timezone and opening hours.
+- Owner-only `POST /home/logs/clear` uses `scope: today|all` and optional `child_ids`, with the existing website cleanup rules.
+- Staff-only `POST /auth/switch-staff/{target}` requires the target staff password and the same nursery. It returns a new session/token and revokes the current token. Refresh the app session and clear cached lookups after switching.
+
+These additions require no database schema changes. Subscription checkout continues to use the website; super-admin remains outside the mobile app.
+
 Base URL
 
 | Environment | URL |
@@ -53,6 +72,8 @@ The older `/api/mobile/*` endpoints are unchanged and still serve the existing `
 ## Daily logs
 
 `/logs/{module}` handles all daily records. Call `GET /logs/modules` to get each module's fields (`key`, `type`, `options`) and build forms from that.
+
+Modules expose `form_title` for the Laravel dialog title. Fields also expose `label`, `input`, `default`, and `placeholder` when applicable. `input` distinguishes Laravel's radio choices, checkboxes, reaction buttons, generated summaries, measurements, and hidden values. For modules with `label_action` and `label_field`, load the current room's choices using `GET /labels/{label_action}?room_id=...`; display each label's original title and use its lowercase underscore-separated value, exactly as the dashboard does. Do not substitute hardcoded mobile choice lists. Health's multiple selections retain the existing comma-separated `type` API value; `items` and `topics` use arrays. Measurement modules expose per-unit component maxima in `measurements` and minima in `measurement_minimums`; their `value` is a string such as `2 ft 3.5 in`. Solid `quantity_amount` is also a string (`little`, `some`, `most`, `all`, or an entered amount). Returned duration fields split the stored total into hours and remaining minutes.
 
 Modules: `attendance`, `bottles`, `diapers`, `sleeps`, `activities`, `solids`, `cups`, `potties`, `healths`, `temperatures`, `medicines`, `medicine-reminders`, `vaccines`, `doctor-visits`, `heights`, `weights`, `head-sizes`, `teethings`, `moods`, `milestones`, `observations`, `lessons`, `behaviors`, `diaries`, `messages`, `photos`, `documents`, `incident-reports`, `needs`, `name-to-faces`, `nursings`, `pumpings`, `baths`.
 
@@ -287,7 +308,7 @@ These were captured from the API running against a test database.
     "children": [ { "id": 257, "name": "Ada Lovelace", "photo_url": null } ],
     "values": {
       "room_id": 258, "child_ids": [257], "date": "2026-10-13", "time": "10:30",
-      "duration_hours": null, "duration_minutes": 0, "type": "formula", "quantity": "120.00",
+      "duration_hours": 0, "duration_minutes": 0, "type": "formula", "quantity": "120.00",
       "unit": "ml", "reaction": null, "note": "Finished it all", "extra_note": null
     },
     "attributes": {
@@ -331,11 +352,14 @@ These were captured from the API running against a test database.
 {
   "key": "bottles", "label": "Bottles", "group": "Meals", "entity_type": "bottle",
   "time_field": "served_at", "requires_children": true, "supports_images": true, "supports_file": false,
+  "label_action": "bottle", "label_field": "type",
   "fields": [
     { "key": "room_id", "type": "integer" }, { "key": "date", "type": "date" }, { "key": "time", "type": "time" },
     { "key": "duration_hours", "type": "number" }, { "key": "duration_minutes", "type": "number" },
-    { "key": "type", "type": "string" }, { "key": "quantity", "type": "string" }, { "key": "unit", "type": "string" },
-    { "key": "reaction", "type": "string" }, { "key": "note", "type": "string" },
+    { "key": "type", "type": "string", "input": "radio" }, { "key": "quantity", "type": "number", "default": "10" },
+    { "key": "unit", "type": "string", "options": ["oz", "ml"], "default": "oz" },
+    { "key": "reaction", "type": "string", "input": "reactions", "options": ["happy", "smile", "okay", "sad"] },
+    { "key": "note", "type": "string", "input": "summary" },
     { "key": "extra_note", "type": "string" }, { "key": "images", "type": "image[]" }
   ]
 }

@@ -17,6 +17,34 @@ use Illuminate\Http\Request;
  */
 class ScheduleController extends ApiController
 {
+    public function categories(Request $request)
+    {
+        $request->validate(['weekly_plan_id' => ['required', 'integer']]);
+        $plan = \App\Models\WeeklyPlan::where('nursery_id', $this->nursery()->id)->findOrFail($request->integer('weekly_plan_id'));
+        return ApiResponse::list(\App\Models\WeeklyPlanCategory::where('weekly_plan_id', $plan->id)->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'is_active']));
+    }
+
+    public function saveCategory(Request $request, ?\App\Models\WeeklyPlanCategory $category = null)
+    {
+        if ($category) abort_unless((int) $category->nursery_id === $this->nursery()->id, 404);
+        $method = $request->isMethod('delete') ? 'destroy' : ($category ? 'update' : 'store');
+        $this->forwarder()->call(\App\Http\Controllers\WeeklyPlanCategoryController::class, $method, $request->except('_method'), [], array_filter([$category]), [], $request->method());
+        return ApiResponse::success(null, 'Category saved.');
+    }
+
+    public function reorderCategories(Request $request)
+    {
+        $this->forwarder()->call(\App\Http\Controllers\WeeklyPlanCategoryController::class, 'reorder', $request->all());
+        return ApiResponse::success(null, 'Categories reordered.');
+    }
+
+    public function shareWeekly(\App\Models\WeeklyPlan $plan)
+    {
+        abort_unless((int) $plan->nursery_id === $this->nursery()->id, 404);
+        $this->forwarder()->call(WeeklyPlanController::class, 'ensureShareLink', [], [], [$plan]);
+        return ApiResponse::success(['url' => route('weekly-plans.share', ['token' => $plan->fresh()->share_token])]);
+    }
+
     public function daily(Request $request)
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
@@ -56,7 +84,13 @@ class ScheduleController extends ApiController
     {
         $request->validate(['week_start' => ['nullable', 'date_format:Y-m-d']]);
 
-        return ApiResponse::success($this->mobileData($this->mobile()->weeklyPlan($request)));
+        $web = $this->forwarder()->viewData(WeeklyPlanController::class, 'index', ['date' => $request->query('week_start', now()->toDateString())]);
+        $data = $this->mobileData($this->mobile()->weeklyPlan($request));
+        $data['categories'] = $web['categories']->map(fn ($category) => $category->only(['id', 'title', 'sort_order']))->values();
+        $data['learning_area_options'] = array_combine($web['learningAreas'], $web['learningAreas']);
+        $data['activity_options'] = $web['activityOptions'] + ['custom' => 'Custom activity'];
+        $data['staff_options'] = $web['staff']->map(fn ($staff) => ['id' => $staff->id, 'name' => $staff->name])->values();
+        return ApiResponse::success($data);
     }
 
     public function saveWeekly(WeeklyPlanSaveRequest $request)

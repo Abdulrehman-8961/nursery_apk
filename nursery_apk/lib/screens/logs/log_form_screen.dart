@@ -46,9 +46,14 @@ class _LogFormScreenState extends State<LogFormScreen> {
 
   Future<void> _loadLookups() async {
     final lookups = context.read<LookupProvider>();
+    final service = context.read<NurseryService>();
     try {
       final results = await Future.wait([lookups.children(), lookups.rooms()]);
       if (!mounted) return;
+      _form.childNames = {for (final c in results[0] as List<ChildSummary>) c.id: c.name};
+      await _form.loadLabels(service);
+      if (!mounted) return;
+      _form.syncSummary();
       setState(() {
         _children = results[0] as List<ChildSummary>;
         _rooms = results[1] as List<Room>;
@@ -127,7 +132,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
                   options: _children.map((c) => PickOption(c.id, c.name, subtitle: c.roomName, avatarUrl: c.photoUrl)).toList(),
                   selected: _form.childIds,
                   errorText: _error?.fieldError('child_ids') ?? _error?.fieldError('child_ids.0'),
-                  onChanged: (ids) => setState(() => _form.childIds = ids),
+                  onChanged: (ids) => setState(() { _form.childIds = ids; _form.syncSummary(); }),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int?>(
@@ -142,10 +147,14 @@ class _LogFormScreenState extends State<LogFormScreen> {
                     const DropdownMenuItem<int?>(value: null, child: Text('No room')),
                     ..._rooms.map((r) => DropdownMenuItem<int?>(value: r.id, child: Text(r.name))),
                   ],
-                  onChanged: (v) => _form.values['room_id'] = v,
+                  onChanged: (v) {
+                    _form.values['room_id'] = v;
+                    setState(() { _loading = true; _loadError = null; });
+                    _loadLookups();
+                  },
                 ),
                 const SizedBox(height: 12),
-                LogFieldsEditor(form: _form, error: _error, onChanged: () => setState(() {})),
+                LogFieldsEditor(form: _form, error: _error, onChanged: () => setState(_form.syncSummary)),
               ],
             ),
       bottomNavigationBar: SafeArea(
@@ -157,7 +166,7 @@ class _LogFormScreenState extends State<LogFormScreen> {
             children: [
               FormErrorBanner(error: _error),
               FilledButton.icon(
-                onPressed: _saving || _loading ? null : _save,
+                onPressed: _saving || _loading || _loadError != null ? null : _save,
                 icon: _saving
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.save_outlined),

@@ -28,6 +28,39 @@ class DashboardController extends ApiController
         return ApiResponse::success(new NurseryResource($this->nursery()));
     }
 
+    public function nurseryForm()
+    {
+        abort_unless(request()->user()->role === 'nursery', 403);
+        $nursery = $this->nursery();
+        $days = array_combine(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+        $fields = collect(['name', 'operation', 'address', 'country', 'state', 'city', 'postal_code', 'phone'])->map(fn ($key) => [
+            'key' => $key, 'label' => \Illuminate\Support\Str::headline($key), 'type' => 'text', 'required' => $key === 'name',
+        ])->all();
+        $fields[] = ['key' => 'timezone', 'label' => 'Timezone', 'type' => 'choice', 'options' => array_combine(\DateTimeZone::listIdentifiers(), \DateTimeZone::listIdentifiers())];
+        $fields[] = ['key' => 'opening_days', 'label' => 'Opening days', 'type' => 'multiple', 'options' => $days];
+        $fields[] = ['key' => 'opening_times', 'label' => 'Opening times', 'type' => 'group', 'fields' => collect($days)->map(fn ($label, $key) => [
+            'key' => $key, 'label' => $label, 'type' => 'group', 'fields' => [
+                ['key' => 'open', 'label' => 'Open', 'type' => 'time'], ['key' => 'close', 'label' => 'Close', 'type' => 'time'],
+            ],
+        ])->values()->all()];
+        $fields[] = ['key' => 'logo', 'label' => 'Logo', 'type' => 'file'];
+        return ApiResponse::success(['title' => 'Nursery setup', 'singleton' => true, 'fields' => $fields, 'values' => $nursery->only(array_column($fields, 'key'))]);
+    }
+
+    public function saveNursery(Request $request)
+    {
+        abort_unless($request->user()->role === 'nursery', 403);
+        $this->forwarder()->call(\App\Http\Controllers\NurseryController::class, 'store', $request->except('_method'), $request->allFiles());
+        return ApiResponse::success(new NurseryResource($this->nursery()->fresh()), 'Nursery updated.');
+    }
+
+    public function clearLogs(Request $request)
+    {
+        abort_unless($request->user()->role === 'nursery', 403);
+        $result = $this->forwarder()->call(\App\Http\Controllers\HomeController::class, 'clearLogs', $request->all());
+        return $result->ok() ? ApiResponse::success($result->data, $result->data['message'] ?? 'Logs cleared.') : $result->errorResponse();
+    }
+
     /**
      * Query: date (Y-m-d), room_id.
      */

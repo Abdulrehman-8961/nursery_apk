@@ -34,9 +34,13 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
     // Full access: verified nursery/staff account with an active nursery (web 'verified' + 'nursery.subscription').
     Route::middleware(['auth:sanctum', 'api.access'])->group(function () {
         Route::get('/profile', [V1\ProfileController::class, 'show'])->name('profile.show');
+        Route::post('/auth/switch-staff/{target}', [V1\AuthController::class, 'switchStaff'])->middleware('throttle:api-auth')->name('auth.switch-staff');
         Route::put('/profile', [V1\ProfileController::class, 'update'])->name('profile.update');
 
         Route::get('/nursery', [V1\DashboardController::class, 'showNursery'])->name('nursery.show');
+        Route::get('/nursery/form', [V1\DashboardController::class, 'nurseryForm'])->name('nursery.form');
+        Route::put('/nursery', [V1\DashboardController::class, 'saveNursery'])->name('nursery.update');
+        Route::post('/home/logs/clear', [V1\DashboardController::class, 'clearLogs'])->name('home.logs.clear');
         Route::get('/bootstrap', [V1\DashboardController::class, 'bootstrap'])->name('bootstrap');
         Route::get('/home', [V1\DashboardController::class, 'home'])->name('home');
         Route::get('/operations', [V1\DashboardController::class, 'operations'])->name('operations');
@@ -50,6 +54,7 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::get('/rooms/{room}', [V1\RoomController::class, 'show'])->name('rooms.show');
         Route::put('/rooms/{room}', [V1\RoomController::class, 'update'])->name('rooms.update');
 
+        Route::get('/children/form', [V1\ChildController::class, 'form'])->name('children.form');
         Route::get('/children', [V1\ChildController::class, 'index'])->name('children.index');
         Route::post('/children', [V1\ChildController::class, 'store'])->name('children.store');
         Route::get('/children/required-files/{file}/download', [V1\ChildController::class, 'downloadRequiredFile'])->name('children.required-files.download');
@@ -71,6 +76,9 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::get('/labels/{type}', [V1\LabelController::class, 'show'])->name('labels.show');
 
         Route::get('/staff', [V1\StaffController::class, 'index'])->name('staff.index');
+        Route::get('/staff/{staff}/documents', [V1\StaffController::class, 'documents'])->name('staff.documents');
+        Route::post('/staff/{staff}/documents', [V1\StaffController::class, 'storeDocument'])->name('staff.documents.store');
+        Route::delete('/staff-documents/{document}', [V1\StaffController::class, 'destroyDocument'])->name('staff.documents.destroy');
         Route::get('/staff-attendance', [V1\StaffAttendanceController::class, 'index'])->name('staff-attendance.index');
         Route::post('/staff-attendance', [V1\StaffAttendanceController::class, 'store'])->name('staff-attendance.store');
         Route::middleware('api.role:nursery')->group(function () {
@@ -96,12 +104,24 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::put('/schedule/daily/slots/{slot}', [V1\ScheduleController::class, 'updateSlot'])->name('schedule.slots.update');
         Route::delete('/schedule/daily/slots/{slot}', [V1\ScheduleController::class, 'destroySlot'])->name('schedule.slots.destroy');
         Route::get('/schedule/weekly', [V1\ScheduleController::class, 'weekly'])->name('schedule.weekly');
+        Route::get('/schedule/weekly/categories', [V1\ScheduleController::class, 'categories'])->name('schedule.categories');
+        Route::post('/schedule/weekly/categories', [V1\ScheduleController::class, 'saveCategory'])->name('schedule.categories.store');
+        Route::put('/schedule/weekly/categories/{category}', [V1\ScheduleController::class, 'saveCategory'])->name('schedule.categories.update');
+        Route::delete('/schedule/weekly/categories/{category}', [V1\ScheduleController::class, 'saveCategory'])->name('schedule.categories.destroy');
+        Route::post('/schedule/weekly/categories/reorder', [V1\ScheduleController::class, 'reorderCategories'])->name('schedule.categories.reorder');
+        Route::post('/schedule/weekly/{plan}/share', [V1\ScheduleController::class, 'shareWeekly'])->name('schedule.weekly.share');
         Route::put('/schedule/weekly', [V1\ScheduleController::class, 'saveWeekly'])->name('schedule.weekly.save');
 
         Route::get('/risk-assessment', [V1\RiskAssessmentController::class, 'index'])->name('risk-assessment.index');
         Route::post('/risk-assessment/{type}', [V1\RiskAssessmentController::class, 'check'])->whereIn('type', ['weekly', 'daily'])->name('risk-assessment.check');
 
         Route::get('/lesson-plans', [V1\LessonPlanController::class, 'index'])->name('lesson-plans.index');
+        Route::post('/lesson-plans/reorder', [V1\LessonPlanController::class, 'reorder'])->name('lesson-plans.reorder');
+        Route::post('/lesson-plans/{lessonPlan}/courses', [V1\LessonPlanController::class, 'course'])->name('lesson-plans.courses.store');
+        Route::put('/lesson-plans/{lessonPlan}/courses/{course}', [V1\LessonPlanController::class, 'course'])->name('lesson-plans.courses.update');
+        Route::delete('/lesson-plans/{lessonPlan}/courses/{course}', [V1\LessonPlanController::class, 'course'])->name('lesson-plans.courses.destroy');
+        Route::post('/lesson-plans/{lessonPlan}/courses/reorder', [V1\LessonPlanController::class, 'reorderCourses'])->name('lesson-plans.courses.reorder');
+        Route::get('/lesson-plans/{lessonPlan}/attachments/{index}', [V1\LessonPlanController::class, 'attachment'])->whereNumber('index')->name('lesson-plans.attachments');
         Route::post('/lesson-plans', [V1\LessonPlanController::class, 'store'])->name('lesson-plans.store');
         Route::get('/lesson-plans/{lessonPlan}', [V1\LessonPlanController::class, 'show'])->name('lesson-plans.show');
         Route::put('/lesson-plans/{lessonPlan}', [V1\LessonPlanController::class, 'update'])->name('lesson-plans.update');
@@ -109,6 +129,7 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
 
         Route::get('/stock/low-stock', [V1\LowStockController::class, 'index'])->name('low-stock.index');
         Route::post('/stock/low-stock/items', [V1\LowStockController::class, 'storeItem'])->name('low-stock.items.store');
+        Route::post('/stock/low-stock/items/reorder', [V1\LowStockController::class, 'reorder'])->name('low-stock.items.reorder');
         Route::delete('/stock/low-stock/items/{item}', [V1\LowStockController::class, 'destroyItem'])->name('low-stock.items.destroy');
         Route::put('/stock/low-stock/message', [V1\LowStockController::class, 'updateMessage'])->name('low-stock.message');
         Route::post('/stock/low-stock/send', [V1\LowStockController::class, 'send'])->name('low-stock.send');
@@ -171,9 +192,11 @@ Route::middleware('api.json')->name('api.v1.')->group(function () {
         Route::middleware('api.role:nursery')->group(function () {
             Route::get('/finance/summary', [V1\FinanceController::class, 'summary'])->name('finance.summary');
             Route::get('/finance/payments', [V1\FinanceController::class, 'payments'])->name('finance.payments');
+            Route::get('/finance/invoices/{payment}', [V1\FinanceController::class, 'invoice'])->name('finance.invoice');
         });
 
         Route::get('/exports', [V1\ExportController::class, 'index'])->name('exports.index');
+        Route::get('/reports/{report}', [V1\ReportController::class, 'show'])->name('reports.show');
         Route::get('/exports/{key}/{id?}', [V1\ExportController::class, 'download'])->whereNumber('id')->name('exports.download');
     });
 

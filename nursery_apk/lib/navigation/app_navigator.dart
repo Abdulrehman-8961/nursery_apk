@@ -98,6 +98,7 @@ class AppNavigator {
     'low_stock_sent' => const LowStockScreen(initialTab: 1),
     'low_stock_catalog' => const LowStockScreen(initialTab: 2),
     'finance' => const FinanceScreen(),
+    'invoices' => const FinanceScreen(invoices: true),
     'rooms' => const RoomsScreen(),
     'nursery' => const NurserySetupScreen(),
     'profile' => const ProfileScreen(),

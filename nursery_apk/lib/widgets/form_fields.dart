@@ -221,6 +221,7 @@ class ImagePickerField extends StatelessWidget {
     this.onToggleRemove,
     this.label = 'Photos',
     this.single = false,
+    this.desktopStyle = false,
   });
 
   final List<File> files;
@@ -232,6 +233,7 @@ class ImagePickerField extends StatelessWidget {
   final ValueChanged<String>? onToggleRemove;
   final String label;
   final bool single;
+  final bool desktopStyle;
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
     final picker = ImagePicker();
@@ -250,8 +252,7 @@ class ImagePickerField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
+        if (!desktopStyle) ...[Text(label, style: Theme.of(context).textTheme.labelLarge), const SizedBox(height: 8)],
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -272,6 +273,23 @@ class ImagePickerField extends StatelessWidget {
                 icon: Icons.close,
                 onAction: () => onChanged([...files]..remove(file)),
               ),
+            if (desktopStyle)
+              SizedBox(width: 76, height: 76, child: OutlinedButton(
+                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: const Color(0xFF367CFF),
+                  side: const BorderSide(color: Color(0xFF367CFF), width: 2), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7))),
+                onPressed: () async {
+                  final source = await showModalBottomSheet<ImageSource>(context: context, builder: (sheet) => SafeArea(child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Camera'), onTap: () => Navigator.pop(sheet, ImageSource.camera)),
+                      ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Gallery'), onTap: () => Navigator.pop(sheet, ImageSource.gallery)),
+                    ],
+                  )));
+                  if (source != null && context.mounted) await _pick(context, source);
+                },
+                child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add, size: 24), SizedBox(height: 12), Text('Add Photo', style: TextStyle(fontSize: 11))]),
+              ))
+            else ...[
             _AddButton(
               icon: Icons.photo_camera_outlined,
               label: 'Camera',
@@ -284,6 +302,7 @@ class ImagePickerField extends StatelessWidget {
               color: scheme.primary,
               onTap: () => _pick(context, ImageSource.gallery),
             ),
+            ],
           ],
         ),
       ],

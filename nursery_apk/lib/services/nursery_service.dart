@@ -20,6 +20,7 @@ class NurseryService {
   // ---------- Dashboard ----------
   Future<Map<String, dynamic>> home({String? date, int? roomId}) async =>
       (await _api.get('/home', query: {'date': date, 'room_id': roomId})).map;
+  Future<void> clearLogs(String scope, {List<int>? childIds}) => _api.post('/home/logs/clear', data: {'scope': scope, 'child_ids': ?childIds});
 
   // ---------- Rooms ----------
   Future<List<Room>> rooms({bool includeHidden = false}) async {
@@ -81,6 +82,9 @@ class NurseryService {
   // ---------- Daily logs ----------
   Future<List<LogModule>> logModules() async => (await _api.get('/logs/modules')).items.map(LogModule.fromJson).toList();
 
+  Future<Map<String, dynamic>> logLabels(String action, {int? roomId}) async =>
+      (await _api.get('/labels/$action', query: {'room_id': roomId})).map;
+
   Future<Paginated<LogRecord>> logs(String module, {int page = 1, String? date, int? childId, int? roomId}) async {
     final result = await _api.get(
       '/logs/$module',
@@ -116,7 +120,10 @@ class NurseryService {
 
   Future<void> deleteLog(String module, int id) => _api.delete('/logs/$module/$id');
 
-  Future<String> stopSleep(List<int> childIds) async => (await _api.post('/logs/sleeps/stop', data: {'child_ids': childIds})).message;
+  Future<String> stopSleep(List<int> childIds, {Map<String, dynamic> values = const {}}) async =>
+      (await _api.post('/logs/sleeps/stop', data: {'child_ids': childIds,
+        for (final key in ['room_id', 'date', 'end_time', 'note']) if (values[key] != null) key: values[key],
+      })).message;
 
   Future<LogRecord> closeIncident(int id) async => LogRecord.fromJson((await _api.post('/logs/incident-reports/$id/close')).map);
 

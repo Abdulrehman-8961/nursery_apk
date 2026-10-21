@@ -7,7 +7,11 @@ import '../core/utils/json.dart';
 import '../models/user.dart';
 
 class SessionData {
-  const SessionData({required this.user, this.nursery, required this.permissions});
+  const SessionData({
+    required this.user,
+    this.nursery,
+    required this.permissions,
+  });
 
   final AppUser user;
   final Nursery? nursery;
@@ -15,7 +19,9 @@ class SessionData {
 
   factory SessionData.fromJson(Map<String, dynamic> json) => SessionData(
     user: AppUser.fromJson(asMap(json['user'])),
-    nursery: json['nursery'] is Map ? Nursery.fromJson(asMap(json['nursery'])) : null,
+    nursery: json['nursery'] is Map
+        ? Nursery.fromJson(asMap(json['nursery']))
+        : null,
     permissions: Permissions(asMap(json['permissions'])),
   );
 }
@@ -28,23 +34,50 @@ class AuthService {
 
   Future<bool> hasToken() async => (await _tokens.read())?.isNotEmpty ?? false;
 
-  Future<SessionData> login(String email, String password, {bool remember = true}) async {
-    final result = await _api.post('/auth/login', data: {'email': email.trim(), 'password': password, 'device_name': AppConfig.deviceName});
+  Future<SessionData> login(
+    String email,
+    String password, {
+    bool remember = true,
+  }) async {
+    final result = await _api.post(
+      '/auth/login',
+      data: {
+        'email': email.trim(),
+        'password': password,
+        'device_name': AppConfig.deviceName,
+      },
+    );
     await _tokens.save(result.map['token'] as String, persist: remember);
     return SessionData.fromJson(result.map);
   }
 
   Future<SessionData> register(Map<String, dynamic> data) async {
-    final result = await _api.post('/auth/register', data: {...data, 'device_name': AppConfig.deviceName});
+    final result = await _api.post(
+      '/auth/register',
+      data: {...data, 'device_name': AppConfig.deviceName},
+    );
     await _tokens.save(result.map['token'] as String);
     return SessionData.fromJson(result.map);
   }
 
-  Future<String> forgotPassword(String email) async => (await _api.post('/auth/forgot-password', data: {'email': email.trim()})).message;
+  Future<String> forgotPassword(String email) async => (await _api.post(
+    '/auth/forgot-password',
+    data: {'email': email.trim()},
+  )).message;
 
-  Future<SessionData> me() async => SessionData.fromJson((await _api.get('/auth/me')).map);
+  Future<SessionData> me() async =>
+      SessionData.fromJson((await _api.get('/auth/me')).map);
+  Future<SessionData> switchStaff(int id, String password) async {
+    final result = await _api.post(
+      '/auth/switch-staff/$id',
+      data: {'password': password},
+    );
+    await _tokens.save(result.map['token'] as String);
+    return SessionData.fromJson(result.map);
+  }
 
-  Future<String> resendVerification() async => (await _api.post('/auth/email/resend')).message;
+  Future<String> resendVerification() async =>
+      (await _api.post('/auth/email/resend')).message;
 
   Future<void> logout() async {
     try {
@@ -56,7 +89,10 @@ class AuthService {
 
   Future<void> clearLocal() => _tokens.clear();
 
-  Future<AppUser> updateProfile(Map<String, dynamic> fields, {File? photo}) async {
+  Future<AppUser> updateProfile(
+    Map<String, dynamic> fields, {
+    File? photo,
+  }) async {
     final result = photo == null
         ? await _api.put('/profile', data: fields)
         : await _api.multipart(

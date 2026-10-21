@@ -19,7 +19,8 @@ class ScheduleSlot {
   final String? notes;
   final List<Map<String, dynamic>> staff;
 
-  List<int> get staffIds => staff.map((s) => asInt(s['id'])).whereType<int>().toList();
+  List<int> get staffIds =>
+      staff.map((s) => asInt(s['id'])).whereType<int>().toList();
 
   factory ScheduleSlot.fromJson(Map<String, dynamic> json) => ScheduleSlot(
     id: asInt(json['id']) ?? 0,
@@ -30,7 +31,8 @@ class ScheduleSlot {
     staff: asMapList(json['staff']),
   );
 
-  static String _hm(String? value) => value == null ? '' : (value.length >= 5 ? value.substring(0, 5) : value);
+  static String _hm(String? value) =>
+      value == null ? '' : (value.length >= 5 ? value.substring(0, 5) : value);
 }
 
 class WeeklyPlanCategory {
@@ -67,7 +69,9 @@ class WeeklyPlanCell {
       dayOfWeek: asInt(json['day_of_week']) ?? 1,
       categoryId: asInt(asMap(json['category'])['id']) ?? 0,
       content: asString(json['content']),
-      learningAreas: (json['learning_areas'] as List? ?? const []).map((e) => e.toString()).toList(),
+      learningAreas: (json['learning_areas'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       activity: asString(json['activity']),
       customActivity: asString(json['custom_activity']),
       responsibleId: asInt(responsible['id']),
@@ -77,12 +81,23 @@ class WeeklyPlanCell {
 }
 
 class WeeklyPlan {
-  const WeeklyPlan({required this.id, required this.weekStart, this.categories = const [], this.cells = const []});
+  const WeeklyPlan({
+    required this.id,
+    required this.weekStart,
+    this.categories = const [],
+    this.cells = const [],
+    this.learningAreas = const {},
+    this.activities = const {},
+    this.staff = const [],
+  });
 
   final int id;
   final DateTime weekStart;
   final List<WeeklyPlanCategory> categories;
   final List<WeeklyPlanCell> cells;
+  final Map<String, dynamic> learningAreas;
+  final Map<String, dynamic> activities;
+  final List<Map<String, dynamic>> staff;
 
   WeeklyPlanCell? cell(int day, int categoryId) {
     for (final c in cells) {
@@ -93,11 +108,20 @@ class WeeklyPlan {
 
   factory WeeklyPlan.fromJson(Map<String, dynamic> json) => WeeklyPlan(
     id: asInt(json['id']) ?? 0,
-    weekStart: DateTime.tryParse(asString(json['week_start']) ?? '') ?? DateTime.now(),
-    categories: asMapList(
-      json['categories'],
-    ).map((c) => WeeklyPlanCategory(id: asInt(c['id']) ?? 0, title: asString(c['title']) ?? '')).toList(),
+    weekStart:
+        DateTime.tryParse(asString(json['week_start']) ?? '') ?? DateTime.now(),
+    categories: asMapList(json['categories'])
+        .map(
+          (c) => WeeklyPlanCategory(
+            id: asInt(c['id']) ?? 0,
+            title: asString(c['title']) ?? '',
+          ),
+        )
+        .toList(),
     cells: asMapList(json['cells']).map(WeeklyPlanCell.fromJson).toList(),
+    learningAreas: asMap(json['learning_area_options']),
+    activities: asMap(json['activity_options']),
+    staff: asMapList(json['staff_options']),
   );
 }
 
@@ -146,7 +170,8 @@ class CalendarEvent {
     key: asString(json['key']),
     source: asString(json['source']) ?? 'manual',
     title: asString(json['title']) ?? '',
-    startsOn: DateTime.tryParse(asString(json['starts_on']) ?? '') ?? DateTime.now(),
+    startsOn:
+        DateTime.tryParse(asString(json['starts_on']) ?? '') ?? DateTime.now(),
     endsOn: DateTime.tryParse(asString(json['ends_on']) ?? ''),
     priority: asString(json['priority']) ?? 'medium',
     category: asString(json['category']) ?? 'general',
@@ -177,14 +202,17 @@ class LessonPlan {
   final List<Map<String, dynamic>> rooms;
   final List<Map<String, dynamic>> courses;
 
-  List<int> get roomIds => rooms.map((r) => asInt(r['id'])).whereType<int>().toList();
+  List<int> get roomIds =>
+      rooms.map((r) => asInt(r['id'])).whereType<int>().toList();
 
   factory LessonPlan.fromJson(Map<String, dynamic> json) => LessonPlan(
     id: asInt(json['id']) ?? 0,
     name: asString(json['name']) ?? '',
     description: asString(json['description']),
     learningFramework: asString(json['learning_framework']),
-    learningAreas: (json['learning_areas'] as List? ?? const []).map((e) => e.toString()).toList(),
+    learningAreas: (json['learning_areas'] as List? ?? const [])
+        .map((e) => e.toString())
+        .toList(),
     files: asMapList(json['uploaded_files']),
     rooms: asMapList(json['rooms']),
     courses: asMapList(json['courses']),

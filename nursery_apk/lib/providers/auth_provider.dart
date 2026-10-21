@@ -48,7 +48,11 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password, {bool remember = true}) async {
+  Future<void> login(
+    String email,
+    String password, {
+    bool remember = true,
+  }) async {
     session = await _auth.login(email, password, remember: remember);
     _afterSession();
   }
@@ -63,9 +67,18 @@ class AuthProvider extends ChangeNotifier {
     _afterSession();
   }
 
+  Future<void> switchStaff(int id, String password) async {
+    session = await _auth.switchStaff(id, password);
+    _afterSession();
+  }
+
   void updateUser(AppUser user) {
     if (session == null) return;
-    session = SessionData(user: user, nursery: session!.nursery, permissions: session!.permissions);
+    session = SessionData(
+      user: user,
+      nursery: session!.nursery,
+      permissions: session!.permissions,
+    );
     notifyListeners();
   }
 

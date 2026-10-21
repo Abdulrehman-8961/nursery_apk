@@ -128,6 +128,27 @@ class StaffController extends ApiController
         abort_unless((int) $user->nursery_id === (int) $nursery->id || (int) $user->id === (int) $nursery->user_id, 404);
     }
 
+    public function documents(User $staff)
+    {
+        $data = $this->forwarder()->viewData(\App\Http\Controllers\StaffDocumentController::class, 'index', [], [$staff]);
+        return ApiResponse::success([
+            'categories' => $data['categories'], 'can_manage' => $data['canManageStaff'],
+            'documents' => $data['documents']->flatten(1)->map(fn ($document) => $document->only(['id', 'category', 'title', 'document_date', 'expires_at', 'original_name']))->values(),
+        ]);
+    }
+
+    public function storeDocument(\Illuminate\Http\Request $request, User $staff)
+    {
+        $this->forwarder()->call(\App\Http\Controllers\StaffDocumentController::class, 'store', $request->except('_method'), $request->allFiles(), [$staff]);
+        return ApiResponse::success(null, 'Document uploaded.');
+    }
+
+    public function destroyDocument(\App\Models\StaffDocument $document)
+    {
+        $this->forwarder()->call(\App\Http\Controllers\StaffDocumentController::class, 'destroy', [], [], [$document], [], 'DELETE');
+        return ApiResponse::success(null, 'Document removed.');
+    }
+
     private function ensureStaff(User $user): void
     {
         abort_unless($user->role === 'staff' && (int) $user->nursery_id === $this->nursery()->id, 404);
