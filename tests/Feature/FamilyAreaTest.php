@@ -191,6 +191,20 @@ class FamilyAreaTest extends TestCase
         $this->actingAs($parent)->post(route('family.messages.store'), ['child_id' => $this->sibling->id, 'body' => 'x'])->assertNotFound();
     }
 
+    public function test_unread_parent_messages_show_as_an_alert_until_read(): void
+    {
+        $nursery = $this->child->nursery;
+        $this->assertNull(FamilyArea::unreadAlert($nursery));
+
+        FamilyArea::sendMessage($this->child, $this->makeParent(), 'Private text', true);
+        $alert = FamilyArea::unreadAlert($nursery);
+        $this->assertSame(route('parent-messages.show', $this->child->id), $alert['link']);
+        $this->assertStringNotContainsString('Private text', $alert['title'] . $alert['meta']);
+
+        FamilyArea::markRead($this->child, false);
+        $this->assertNull(FamilyArea::unreadAlert($nursery));
+    }
+
     public function test_permissions_invoices_and_removing_access(): void
     {
         $parent = $this->makeParent();

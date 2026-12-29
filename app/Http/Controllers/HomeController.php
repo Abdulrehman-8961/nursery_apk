@@ -47,6 +47,7 @@ use App\Models\WeeklyPlan;
 use App\Models\WeeklyPlanCell;
 use App\Support\DashboardEntityLogCleanup;
 use App\Support\NurseryCalendar;
+use App\Services\FamilyArea;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -1567,7 +1568,11 @@ class HomeController extends Controller
         $timezone = $nurseryTimezone ?? config('app.timezone');
         $alerts = ($reminderItems instanceof \Illuminate\Support\Collection ? $reminderItems : collect($reminderItems))
             ->map(function ($item) {
-                $item['alert_priority'] = ($item['type'] ?? null) === 'medicine_reminder' ? 10 : 50;
+                $item['alert_priority'] = match ($item['type'] ?? null) {
+                    'medicine_reminder' => 10,
+                    'alert_parent_message' => 25, // after medicine and overdue sleep checks
+                    default => 50,
+                };
 
                 return $item;
             });
@@ -1757,6 +1762,10 @@ class HomeController extends Controller
                 route('low-stock.index'),
                 'warning'
             ));
+        }
+
+        if ($parentMessages = FamilyArea::unreadAlert($nursery)) {
+            $items->push($parentMessages);
         }
 
         return $items->values();

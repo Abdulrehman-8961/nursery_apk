@@ -299,6 +299,46 @@ class FamilyArea
         return ParentMessage::where('nursery_id', $nursery->id)->where('from_parent', true)->whereNull('read_at')->count();
     }
 
+    /**
+     * One "Needs Attention" row for unread parent messages, or null. It shows for every room and day
+     * until the messages are read. The text of the message is left out: the dashboard is often on a
+     * shared screen.
+     */
+    public static function unreadAlert(Nursery $nursery): ?array
+    {
+        $unread = ParentMessage::with(['child:id,name', 'user:id,name'])
+            ->where('nursery_id', $nursery->id)
+            ->where('from_parent', true)
+            ->whereNull('read_at')
+            ->whereHas('child')
+            ->orderByDesc('id')
+            ->get();
+        if ($unread->isEmpty()) {
+            return null;
+        }
+
+        $latest = $unread->first();
+        $time = $latest->created_at->copy()->timezone($nursery->timezone ?: config('app.timezone'));
+        $names = $unread->pluck('child.name')->unique()->values();
+        $about = $names->take(2)->implode(', ') . ($names->count() > 2 ? ' ' . __('and :count more', ['count' => $names->count() - 2]) : '');
+
+        return [
+            'type' => 'alert_parent_message',
+            'id' => 'parent-message-' . $latest->id,
+            'time' => $time,
+            'title' => $unread->count() === 1
+                ? __('New message from :name', ['name' => $latest->user?->name ?? __('a parent')])
+                : __(':count new messages from parents', ['count' => $unread->count()]),
+            'meta' => __('About :names', ['names' => $about]) . ' - ' . $time->format($time->isToday() ? 'g:i A' : 'd/m/Y g:i A'),
+            'tone' => 'blue',
+            'icon' => 'fa-solid fa-comments',
+            // Straight to the conversation, or to the inbox when there is more than one.
+            'link' => $unread->unique('child_id')->count() === 1
+                ? route('parent-messages.show', $latest->child_id)
+                : route('parent-messages.index'),
+        ];
+    }
+
     // ---------- Permissions ----------
 
     public static function permissions(Child $child): array

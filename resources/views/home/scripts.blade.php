@@ -10411,6 +10411,9 @@ signForms.forEach((signForm) => {
                             }
                             document.querySelectorAll('[data-home-alert-count]').forEach((node) => {
                                 node.textContent = String(data.alert_count);
+                                if (node.hasAttribute('data-hide-when-zero')) {
+                                    node.classList.toggle('d-none', !Number(data.alert_count));
+                                }
                             });
                         }
                         if (data?.top_metrics && typeof data.top_metrics === 'object') {

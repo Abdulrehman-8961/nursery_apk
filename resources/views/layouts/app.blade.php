@@ -207,9 +207,13 @@
                             </script>
                             @endif
                         </div>
+                        @php
+                            $bellAlertCount = isset($alertItems) ? collect($alertItems)->count() : 0;
+                        @endphp
                         <a class="home-reference-alerts" href="{{ route('home.alerts', array_filter(['room_id' => request('room_id'), 'date' => request('date')])) }}"
                             aria-label="View dashboard alerts" title="View dashboard alerts">
                             <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                            <span class="home-reference-alerts-count{{ $bellAlertCount ? '' : ' d-none' }}" data-home-alert-count data-hide-when-zero>{{ $bellAlertCount }}</span>
                         </a>
                     </div>
                 @endif
