@@ -15,6 +15,7 @@
     <!-- Styles -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ asset('public/css/app.css') }}">
+    @stack('head')
 </head>
 <body class="auth-body @yield('auth_body_class')">
     @php
@@ -32,6 +33,9 @@
                             @include('partials.impersonation_banner', ['impersonator' => $impersonator, 'currentUser' => $currentUser])
                         @endif
 
+                        @hasSection('auth_brand')
+                            @yield('auth_brand')
+                        @else
                         <div class="auth-brand">
                             <div class="auth-mark">{{ $brandInitial }}</div>
                             <div class="auth-brand-text">
@@ -39,6 +43,7 @@
                                 <span>{{ __('Care Platform') }}</span>
                             </div>
                         </div>
+                        @endif
                         <div class="auth-heading">
                             <h1>@yield('page_title', 'Welcome back')</h1>
                             <p>@yield('page_subtitle', 'Sign in to manage your nursery operations.') </p>

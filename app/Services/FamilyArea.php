@@ -161,6 +161,10 @@ class FamilyArea
         if ($key === 'messages' && $record->scheduled_for) {
             $time = $record->scheduled_for;
         }
+        if ($key === 'activities' && $record->start_time) {
+            // The activity date has no time of day (it is saved as midnight).
+            $time = $record->start_time;
+        }
         // Log times are saved as the nursery's own clock time (as the website enters them): show them as saved.
         $time = $time ? Carbon::parse($time instanceof \DateTimeInterface ? $time->format('Y-m-d H:i:s') : $time) : null;
 
@@ -372,7 +376,7 @@ class FamilyArea
             if (!$user) {
                 $user = User::whereRaw('LOWER(email) = ?', [$invitation->email])->first();
                 if ($user) {
-                    throw new RuntimeException('You already have an account. Sign in, then open the invitation link again.');
+                    throw new RuntimeException('You already have an account with this email.');
                 }
                 $user = new User();
                 $user->forceFill([

@@ -90,6 +90,39 @@ class FamilyAreaTest extends TestCase
         $this->assertTrue($parent->fresh()->parentChildren->contains($this->sibling));
     }
 
+    public function test_invite_page_shows_the_right_version_and_brings_people_back(): void
+    {
+        $invitation = ParentInvitation::create([
+            'nursery_id' => $this->nursery->id, 'child_id' => $this->child->id, 'email' => 'pat@example.test', 'invited_by' => $this->owner->id,
+        ]);
+        $url = route('family.invite.show', $invitation->token);
+
+        // New parent: the form, and "Sign in" comes back to the invitation.
+        $this->get($url)->assertOk()->assertSee('Create your parent account')->assertSee('pat@example.test')
+            ->assertSessionHas('url.intended', $url);
+        $this->post(route('family.invite.accept', $invitation->token), ['name' => 'Pat', 'password' => 'secret-pass-1', 'password_confirmation' => 'different-1'])
+            ->assertSessionHasErrors('password_confirmation');
+        $this->assertGuest();
+
+        // Staff can sign out and carry on.
+        $this->actingAs($this->owner)->get($url)->assertOk()->assertSee('Sign out and continue');
+        $this->post(route('family.invite.sign-out', $invitation->token))->assertRedirect($url);
+        $this->assertGuest();
+
+        // An existing parent opens the link, signs in and is sent back to it.
+        $parent = User::factory()->create(['role' => 'parent', 'nursery_id' => $this->nursery->id]);
+        $this->get($url);
+        $this->assertSame($url, session('url.intended'));
+        $this->actingAs($parent)->get($url)->assertOk()->assertSee('Add Amara Khan to your account');
+        $this->post(route('family.invite.accept', $invitation->token))->assertRedirect(route('family.home', ['child' => $this->child->id]));
+        $this->assertTrue($parent->parentChildren()->whereKey($this->child->id)->exists());
+
+        auth()->logout();
+        $this->get($url)->assertOk()->assertSee('already been used');
+        $invitation->forceFill(['accepted_at' => null, 'expires_at' => now()->subDay()])->save();
+        $this->get($url)->assertOk()->assertSee('has expired');
+    }
+
     public function test_parent_sees_only_their_childs_day_without_staff_only_entries(): void
     {
         $parent = $this->makeParent();
@@ -111,6 +144,17 @@ class FamilyAreaTest extends TestCase
 
         // Another family's child is not reachable.
         $this->actingAs($parent)->get(route('family.home', ['child' => $this->sibling->id]))->assertNotFound();
+    }
+
+    public function test_activities_show_their_start_time_in_the_right_order(): void
+    {
+        $this->log(Bottle::class, ['served_at' => '2026-11-19 09:00:00', 'type' => 'water'], [$this->child->id]);
+        $this->log(\App\Models\Activity::class, ['activity_date' => '2026-11-19', 'start_time' => '2026-11-19 10:30:00', 'activity_type' => 'painting'], [$this->child->id]);
+        $this->log(Bottle::class, ['served_at' => '2026-11-19 12:00:00', 'type' => 'water'], [$this->child->id]);
+
+        $feed = FamilyArea::feed($this->child->fresh(), '2026-11-19');
+
+        $this->assertSame(['12:00 PM', '10:30 AM', '9:00 AM'], array_column($feed, 'time'));
     }
 
     public function test_parents_cannot_open_staff_pages(): void

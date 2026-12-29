@@ -359,6 +359,7 @@ Route::controller(App\Http\Controllers\ChildRegistrationController::class)->pref
 Route::view('/family/direct-debit/done', 'family.direct_debit_done')->name('family.direct-debit.done');
 Route::get('/family/invite/{token}', [App\Http\Controllers\FamilyInviteController::class, 'show'])->name('family.invite.show')->middleware('throttle:30,1');
 Route::post('/family/invite/{token}', [App\Http\Controllers\FamilyInviteController::class, 'accept'])->name('family.invite.accept')->middleware('throttle:10,1');
+Route::post('/family/invite/{token}/sign-out', [App\Http\Controllers\FamilyInviteController::class, 'signOut'])->name('family.invite.sign-out')->middleware('throttle:10,1');
 Route::prefix('/family')->name('family.')->controller(App\Http\Controllers\FamilyController::class)->group(function () {
     Route::get('/', 'home')->name('home');
     Route::get('/photos', 'photos')->name('photos');
