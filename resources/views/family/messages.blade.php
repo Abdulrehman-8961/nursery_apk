@@ -11,22 +11,9 @@
     </div>
 
     <div class="fam-card">
-        @if ($messages->isEmpty())
-            <div class="fam-empty py-4">
-                <div class="fam-empty-icon"><i class="fa-regular fa-comment-dots" aria-hidden="true"></i></div>
-                <strong>{{ __('No messages yet') }}</strong>
-                {{ __('Write to the nursery below, for example who is collecting today.') }}
-            </div>
-        @else
-            <div class="fam-chat" id="famChat">
-                @foreach ($messages as $message)
-                    <div class="fam-msg {{ $message->from_parent ? 'me' : 'them' }}">
-                        <div class="fam-bubble">{{ $message->body }}</div>
-                        <div class="fam-msg-meta">{{ $message->from_parent ? ($message->user?->name ?? __('You')) : ($message->user?->name ? $message->user->name . ' · ' . __('Nursery') : __('Nursery')) }} · {{ $message->created_at->timezone($child->nursery?->timezone ?? config('app.timezone'))->format('d/m/Y g:i A') }}</div>
-                    </div>
-                @endforeach
-            </div>
-        @endif
+        <div data-live-chat="{{ route('family.messages', ['child' => $child->id, 'live' => 1]) }}" aria-live="polite">
+            @include('family._messages')
+        </div>
 
         <form method="POST" action="{{ route('family.messages.store') }}" class="fam-composer border-top pt-3 mt-3">
             @csrf
@@ -39,10 +26,5 @@
 @endsection
 
 @push('scripts')
-    <script>
-        (() => {
-            const chat = document.getElementById('famChat');
-            if (chat) chat.scrollTop = chat.scrollHeight;
-        })();
-    </script>
+    @include('partials.live_chat')
 @endpush

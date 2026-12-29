@@ -191,6 +191,15 @@ class FamilyAreaTest extends TestCase
         $this->actingAs($parent)->post(route('family.messages.store'), ['child_id' => $this->sibling->id, 'body' => 'x'])->assertNotFound();
     }
 
+    public function test_open_conversation_can_fetch_only_the_new_messages(): void
+    {
+        $parent = $this->makeParent();
+        FamilyArea::sendMessage($this->child, $parent, 'Live text', false);
+
+        $this->actingAs($parent)->get(route('family.messages', ['child' => $this->child->id, 'live' => 1]))
+            ->assertOk()->assertSee('Live text')->assertDontSee('<html', false);
+    }
+
     public function test_unread_parent_messages_show_as_an_alert_until_read(): void
     {
         $nursery = $this->child->nursery;

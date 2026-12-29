@@ -74,7 +74,8 @@ class FamilyController extends Controller
 
     public function messages(Request $request)
     {
-        return $this->page('family.messages', $request, function (Child $child) {
+        // live: only the conversation, for the open page to update itself.
+        return $this->page($request->boolean('live') ? 'family._messages' : 'family.messages', $request, function (Child $child) {
             FamilyArea::markRead($child, true);
 
             return ['messages' => FamilyArea::messages($child)];

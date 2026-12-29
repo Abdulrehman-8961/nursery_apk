@@ -71,12 +71,13 @@ class ParentAccessController extends Controller
         ]);
     }
 
-    public function show(Child $child)
+    public function show(Request $request, Child $child)
     {
         $this->own($child);
         FamilyArea::markRead($child, false);
 
-        return view('parent_messages.show', [
+        // live: only the conversation, for the open page to update itself.
+        return view($request->boolean('live') ? 'parent_messages._messages' : 'parent_messages.show', [
             'child' => $child->load('parents:id,name,email'),
             'messages' => FamilyArea::messages($child),
         ]);
