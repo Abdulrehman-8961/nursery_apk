@@ -5,9 +5,11 @@ namespace App\Jobs;
 use App\Mail\ChildSignNotificationMail;
 use App\Models\Child;
 use App\Models\Sign;
+use App\Models\Solid;
 use App\Models\User;
 use App\Models\StaffActionLog;
 use App\Services\AppSettingsService;
+use App\Services\DailyParentTextService;
 use App\Services\MailSettingsService;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
@@ -147,8 +149,12 @@ class SendChildSignNotificationJob implements ShouldQueue
             $notificationSummary = $this->buildSignOutSummaryPayload($child, $sign, $activityRows);
         }
 
-        if (($sign->sign_type ?? null) === 'sign_out') {
-            $smsMessage = (string) ($notificationSummary['text'] ?? '');
+        // Daily text to parents: only for nurseries the super admin has switched on,
+        // built in the agreed layout, and never for an absent child.
+        $dailyText = app(DailyParentTextService::class);
+        if (($sign->sign_type ?? null) === 'sign_out' && $dailyText->isEnabledFor((int) $child->nursery_id)) {
+            $signedOutAt = ($sign->signed_at ?? $sign->created_at ?? now())->copy();
+            $smsMessage = (string) ($dailyText->build($child, $signedOutAt) ?? '');
             if ($smsMessage !== '') {
                 $this->appendMessageLog($smsMessage);
             }
@@ -313,6 +319,11 @@ class SendChildSignNotificationJob implements ShouldQueue
                 $meta = array_replace($meta, (array) $updatedMetaByEntityKey[$entityKey]);
             }
 
+            // Older food logs were saved without the food name: read it from the record.
+            if ($log->entity_type === 'solid' && empty($meta['food_item']) && !empty($log->entity_id)) {
+                $meta['food_item'] = Solid::query()->whereKey($log->entity_id)->value('food_item');
+            }
+
             $details = $this->buildActivityDetails((string) $log->entity_type, $meta, $nurseryTimezone);
 
             if ($log->entity_type === 'sign' && ($meta['sign_type'] ?? null) === 'sign_in') {
@@ -398,7 +409,7 @@ class SendChildSignNotificationJob implements ShouldQueue
         }
 
         $summaryParts = [];
-        $labelsInOrder = ['Title', 'Menu', 'Reaction', 'Qty', 'Start', 'End', 'Duration', 'Body', 'Note', 'Extra Note'];
+        $labelsInOrder = ['Title', 'Food', 'Type', 'Menu', 'Reaction', 'Qty', 'Start', 'End', 'Duration', 'Body', 'Note', 'Extra Note'];
 
         foreach ($labelsInOrder as $label) {
             foreach (($detailMap[$label] ?? []) as $value) {
@@ -665,12 +676,22 @@ class SendChildSignNotificationJob implements ShouldQueue
             $typeLabel = $this->normalizeSolidType($typeLabel);
         }
 
-        if ($startAt && $endAt) {
-            $duration = $this->formatDurationMinutes($startAt->diffInMinutes($endAt));
+        // Agreed with the client: only sleep has a start, end and length.
+        // Other logs (potty, food, activity...) are shown at their own time only.
+        if ($entityType !== 'sleep') {
+            $startAt = null;
+            $endAt = null;
+        }
+
+        if ($startAt && $endAt && $endAt->greaterThan($startAt)) {
+            $duration = $this->formatDurationMinutes((int) $startAt->diffInMinutes($endAt));
+        } elseif ($startAt && $endAt) {
+            $endAt = null;
         }
 
         return collect([
             !empty($meta['title']) ? ('Title: ' . $meta['title']) : null,
+            !empty($meta['food_item']) ? ('Food: ' . $meta['food_item']) : null,
             !empty($typeLabel) ? ('Type: ' . $typeLabel) : null,
             !empty($meta['menu_type']) ? ('Menu: ' . $meta['menu_type']) : null,
             !empty($meta['reaction']) ? ('Reaction: ' . $meta['reaction']) : null,

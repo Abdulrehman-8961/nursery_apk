@@ -11,8 +11,8 @@ use App\Support\Api\CurrentNursery;
 use Illuminate\Http\Request;
 
 /**
- * Rooms. Create/update run through the web RoomController. There is no delete: the web app
- * has none either (hide a room with is_visible=false instead).
+ * Rooms. Create, update and delete run through the web RoomController (delete: owner only,
+ * refused with 422 while children are in the room).
  */
 class RoomController extends ApiController
 {
@@ -72,5 +72,17 @@ class RoomController extends ApiController
         $room = Room::withoutGlobalScope('visible')->findOrFail($room->id);
 
         return ApiResponse::success(new RoomResource($room->loadCount(['children', 'staff'])), 'Room updated.');
+    }
+
+    public function destroy(Room $room)
+    {
+        CurrentNursery::ensureOwns($room);
+
+        $result = $this->forwarder()->call(WebRoomController::class, 'destroy', [], [], [$room], [], 'DELETE');
+        if (!$result->ok()) {
+            return $result->errorResponse();
+        }
+
+        return ApiResponse::success(null, $result->message ?: 'Room deleted.');
     }
 }

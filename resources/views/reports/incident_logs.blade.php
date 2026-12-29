@@ -54,6 +54,18 @@
                 </div>
             </form>
 
+            @if (!empty($filters['default_range']))
+                <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mt-3 mb-0" data-incident-range-notice>
+                    <span>Showing the last 7 days.</span>
+                    <a class="fw-semibold" href="{{ route('reports.incidents.index', array_filter(['all' => 1, 'user_id' => $filters['user_id'] ?? null])) }}">Show all</a>
+                </div>
+            @elseif (!empty($filters['all']))
+                <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 mt-3 mb-0" data-incident-range-notice>
+                    <span>Showing all dates.</span>
+                    <a class="fw-semibold" href="{{ route('reports.incidents.index') }}">Last 7 days</a>
+                </div>
+            @endif
+
             <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
                 <a class="btn btn-outline-secondary btn-sm"
                     href="{{ route('reports.incidents.export.csv', request()->query()) }}">Export CSV</a>

@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.bunny.net/css?family=fraunces:600,700|sora:300,400,500,600,700');
+﻿@import url('https://fonts.bunny.net/css?family=inter:400,500,600,700,800');
 
 :root {
   --nursery-ink: #1f2a37;
@@ -11,8 +11,9 @@
   --nursery-bg: #f6f1ea;
   --nursery-ring: 0 0 0 0.2rem rgba(27, 111, 106, 0.18);
   --nursery-shadow: 0 24px 60px rgba(20, 33, 45, 0.12);
-  --font-sans: 'Sora', sans-serif;
-  --font-display: 'Fraunces', serif;
+  /* Section 6: one font across the app (the dashboard already uses Inter). */
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sans);
 
   /* NF-UI-015: Universal modal styling tokens */
   --nursery-modal-radius: 7px;
@@ -86,9 +87,32 @@
   border: 1px solid #ffffff;
 }
 
-/* NF-UI-020: Outline secondary hover in modal footer */
+/* NF-UI-020: The footer is green, so the main action (Sign In, Save...) is the filled white
+   button and Cancel is only outlined; a green primary button disappeared into the footer. */
+.modal-footer .btn-primary {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--nursery-primary-dark);
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.modal-footer .btn-primary:hover,
+.modal-footer .btn-primary:focus {
+  background: #eef7f6;
+  border-color: #ffffff;
+  color: var(--nursery-primary-dark);
+}
+
+.modal-footer .btn-outline-secondary {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.75);
+  color: #ffffff;
+}
+
 .modal-footer .btn-outline-secondary:hover,
 .modal-footer .btn-outline-secondary:focus {
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
   border-color: #ffffff;
 }
@@ -413,16 +437,47 @@ body {
   color: var(--nursery-muted);
 }
 
-.breadcrumb a {
+.breadcrumb-item {
   color: var(--nursery-muted);
+}
+
+.breadcrumb a {
+  color: var(--nursery-primary-dark, var(--nursery-ink));
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  padding: 0.25rem 0;
 }
 
 .breadcrumb a:hover {
   color: var(--nursery-primary-dark);
+  text-decoration: underline;
+}
+
+.breadcrumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 40px;
+  padding: 0.35rem 0.9rem 0.35rem 0.6rem;
+  border: 1px solid #dfe6e2;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--nursery-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.breadcrumb-back:hover {
+  color: var(--nursery-primary-dark);
+  border-color: currentColor;
+}
+
+.breadcrumb-back svg {
+  width: 18px;
+  height: 18px;
 }
 
 .breadcrumb .active {
@@ -2720,6 +2775,27 @@ h6 {
   background: rgba(244, 162, 89, 0.3);
 }
 
+.room-delete {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #b42318;
+  padding: 0.3rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(180, 35, 24, 0.08);
+  border: none;
+  cursor: pointer;
+}
+
+.room-delete:hover:not(:disabled) {
+  background: rgba(180, 35, 24, 0.16);
+}
+
+.room-delete:disabled {
+  color: #8a8f98;
+  background: rgba(138, 143, 152, 0.12);
+  cursor: not-allowed;
+}
+
 .ratio-options {
   display: flex;
   flex-direction: column;
@@ -3915,4 +3991,100 @@ a.attachment-box {
 .nav-sub-link:hover,
 .nav-sub-link:focus {
   opacity: 1;
+}
+
+/* Staff file tabs: scroll sideways on narrow screens without a visible scrollbar
+   (overflow on both axes showed an up/down scrollbar beside the tabs). */
+.staff-file-tabs-list {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.staff-file-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Top bar: "+ New" menu and search (client document, section 4). */
+.topbar-tools {
+  margin-left: auto;
+  margin-right: 1rem;
+}
+.topbar-tools + .topbar-actions {
+  margin-left: 0;
+}
+.home-reference-topbar + .topbar-tools {
+  margin-left: 1rem;
+}
+.topbar-search > i {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--nursery-muted, #6b7280);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+.topbar-search input {
+  padding-left: 1.9rem;
+  min-width: 240px;
+  border-radius: 999px;
+}
+.global-search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1080;
+  width: min(380px, 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid rgba(31, 42, 55, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  padding: 0.35rem 0;
+}
+.global-search-results .gs-heading {
+  padding: 0.4rem 0.9rem 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+.global-search-results a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.global-search-results a:hover,
+.global-search-results a:focus {
+  background: rgba(31, 42, 55, 0.06);
+}
+.global-search-results a small {
+  color: #6b7280;
+  white-space: nowrap;
+}
+.global-search-results .gs-empty {
+  padding: 0.5rem 0.9rem;
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+@media (max-width: 767.98px) {
+  .topbar-tools {
+    margin-right: 0.5rem;
+  }
+}
+
+/* Section 7: initials shown when a child photo will not load. */
+.nf-initials-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-weight: 700;
 }

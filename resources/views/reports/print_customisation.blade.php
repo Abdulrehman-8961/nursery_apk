@@ -77,7 +77,7 @@
         @include('partials.nursery_print_header', [
             'nursery' => $nursery,
             'title' => 'Printable Nursery Pack',
-            'meta' => \Carbon\Carbon::parse($selectedDate)->format('d M Y') . ($selectedRoomId ? ' | ' . optional($rooms->firstWhere('id', (int) $selectedRoomId))->name : ' | All rooms'),
+            'meta' => \Carbon\Carbon::parse($selectedDate)->format('d/m/Y') . ($selectedRoomId ? ' | ' . optional($rooms->firstWhere('id', (int) $selectedRoomId))->name : ' | All rooms'),
         ])
 
         @if (empty($includedSections))
@@ -105,8 +105,8 @@
                                 <td>{{ $member->name }}</td>
                                 <td>{{ $member->email }}</td>
                                 <td>{{ $member->rooms->pluck('name')->join(', ') ?: '—' }}</td>
-                                <td>{{ optional($member->dbs_expiry_date)->format('d M Y') ?: '—' }}</td>
-                                <td>{{ optional($member->training_certificate_expiry_date)->format('d M Y') ?: '—' }}</td>
+                                <td>{{ optional($member->dbs_expiry_date)->format('d/m/Y') ?: '—' }}</td>
+                                <td>{{ optional($member->training_certificate_expiry_date)->format('d/m/Y') ?: '—' }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="5">No staff found.</td></tr>
@@ -134,7 +134,7 @@
                             <tr>
                                 <td>{{ $child->name }}</td>
                                 <td>{{ $child->room?->name ?? 'Unassigned' }}</td>
-                                <td>{{ optional($child->date_of_birth)->format('d M Y') ?: '—' }}</td>
+                                <td>{{ optional($child->date_of_birth)->format('d/m/Y') ?: '—' }}</td>
                                 <td>{{ $child->parent_name ?: data_get($child->parent_guardian_details, 'guardian_name', '—') }}</td>
                                 <td>{{ data_get($child->about_child_details, 'funding_code', '—') ?: '—' }}</td>
                             </tr>
@@ -207,7 +207,7 @@
                                 <td>
                                     {{ data_get($permissions, 'signed_by') ?: 'Unsigned' }}
                                     @if (data_get($permissions, 'signed_at'))
-                                        <br>{{ \Carbon\Carbon::parse(data_get($permissions, 'signed_at'))->format('d M Y') }}
+                                        <br>{{ \Carbon\Carbon::parse(data_get($permissions, 'signed_at'))->format('d/m/Y') }}
                                     @endif
                                 </td>
                                 <td>{{ data_get($permissions, 'notes') ?: '—' }}</td>

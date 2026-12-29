@@ -19,4 +19,10 @@ class ForgotPasswordController extends Controller
     */
 
     use SendsPasswordResetEmails;
+
+    public function __construct()
+    {
+        // Spam / bots: honeypot + Turnstile (App\Http\Middleware\BotCheck).
+        $this->middleware('bot.check:forgot')->only('sendResetLinkEmail');
+    }
 }

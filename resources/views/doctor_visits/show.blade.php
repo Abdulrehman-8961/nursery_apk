@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Doctor Visit Details')
+@section('page_heading', 'GP visit Details')
 
 @section('content')
 @php
@@ -37,8 +37,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($doctorVisit->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="doctor-visit-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Doctor visit attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="doctor-visit-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="GP visit attachment">
                     </a>
                 @endforeach
             </div>

@@ -60,8 +60,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($solid->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="solid-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Solid attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="solid-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Solid attachment">
                     </a>
                 @endforeach
             </div>

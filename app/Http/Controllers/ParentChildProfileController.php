@@ -28,9 +28,10 @@ class ParentChildProfileController extends ChildController
         $child = $this->findEditableChild($token);
 
         $validated = $request->validate(array_merge([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', \App\Support\SpamName::rule()],
             'photo' => ['nullable', 'image_or_heic', 'max:10240'],
-            'date_of_birth' => ['nullable', 'date'],
+            // Section 7: date of birth is required, as on the staff form.
+            'date_of_birth' => ['required', 'date', 'before_or_equal:today'],
             'country_of_birth' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', 'string', 'max:20'],
             'first_language' => ['nullable', 'string', 'max:255'],
@@ -38,7 +39,7 @@ class ParentChildProfileController extends ChildController
             'parent_title' => ['nullable', 'string', 'max:100'],
             'parent_relationship' => ['nullable', 'string', 'max:100'],
             'parent_is_emergency_contact' => ['nullable', 'boolean'],
-            'collection_name' => ['nullable', 'string', 'max:255'],
+            'collection_name' => ['nullable', 'string', 'max:255', \App\Support\SpamName::rule()],
             'collection_relationship' => ['nullable', 'string', 'max:255'],
             'collection_phone' => ['nullable', 'string', 'max:50'],
             'collection_address' => ['nullable', 'string', 'max:255'],
@@ -77,11 +78,11 @@ class ParentChildProfileController extends ChildController
             'required_items.*.name' => ['nullable', 'string', 'max:255'],
             'required_items.*.files' => ['nullable', 'array'],
             'required_items.*.files.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,gif,webp,heic,heif'],
-            'parent_name' => ['nullable', 'string', 'max:255'],
+            'parent_name' => ['nullable', 'string', 'max:255', \App\Support\SpamName::rule()],
             'parent_email' => ['nullable', 'email', 'max:255'],
             'parent_phone' => ['nullable', 'string', 'max:50'],
             'parent_receives_text_messages' => ['required', 'boolean'],
-            'emergency_contact_name' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:255', \App\Support\SpamName::rule()],
             'emergency_contact_phone' => ['nullable', 'string', 'max:50'],
             'emergency_contact_receives_text_messages' => ['required', 'boolean'],
             'parent_address' => ['nullable', 'string', 'max:255'],
@@ -183,12 +184,15 @@ class ParentChildProfileController extends ChildController
 
         return redirect()
             ->route('parent.children.edit', $child->parent_form_token)
-            ->with('status', 'Thank you. The child profile has been submitted to the nursery.');
+            ->with('status', $child->isPendingRegistration()
+                ? "Thank you. {$child->name}'s registration has been sent to the nursery. They will check it and be in touch. You can come back to this page to add or change anything."
+                : 'Thank you. The child profile has been submitted to the nursery.');
     }
 
     private function findEditableChild(string $token): Child
     {
-        $child = Child::where('parent_form_token', $token)
+        // Includes children a parent registered who are still waiting for the nursery's approval.
+        $child = Child::withoutGlobalScope('registered')->where('parent_form_token', $token)
             ->whereNotNull('parent_form_token')
             ->with('nursery', 'doctors', 'requiredItems.files')
             ->firstOrFail();

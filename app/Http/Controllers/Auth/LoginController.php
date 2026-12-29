@@ -42,6 +42,21 @@ class LoginController extends Controller
     }
 
     /**
+     * Section 8: people with two-step login on are signed out again straight away and asked
+     * for the code from their authenticator app before they get in.
+     */
+    protected function authenticated(\Illuminate\Http\Request $request, $user)
+    {
+        if ($user->hasTwoFactorEnabled()) {
+            \App\Http\Controllers\TwoFactorController::beginChallenge($request, $user, $request->boolean('remember'));
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        return null;
+    }
+
+    /**
      * Create a new controller instance.
      *
      * @return void
@@ -50,5 +65,7 @@ class LoginController extends Controller
     {
         $this->middleware('guest')->except('logout');
         $this->middleware('auth')->only('logout');
+        // Spam / bots: honeypot + Turnstile (App\Http\Middleware\BotCheck).
+        $this->middleware('bot.check:login')->only('login');
     }
 }

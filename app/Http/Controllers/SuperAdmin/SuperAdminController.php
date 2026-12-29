@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Support\HandlesUploads;
 use App\Http\Controllers\Controller;
 use App\Support\Impersonation;
 use App\Models\Nursery;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
 
 class SuperAdminController extends Controller
 {
+    use HandlesUploads;
+
     public function index()
     {
         $stats = [
@@ -128,10 +131,20 @@ class SuperAdminController extends Controller
                 'users.name',
                 'users.email',
                 'users.role',
+                'users.email_verified_at',
+                'users.created_at',
                 DB::raw('COALESCE(staff_nursery.name, owned_nursery.name) as nursery_name'),
             ]);
 
         $recordsTotal = (int) DB::table('users')->count();
+
+        // Spam sign-ups (client fix list 6): "Unverified" / "Verified" filter.
+        $verifiedFilter = (string) $request->get('verified', '');
+        if ($verifiedFilter === 'unverified') {
+            $base->whereNull('users.email_verified_at');
+        } elseif ($verifiedFilter === 'verified') {
+            $base->whereNotNull('users.email_verified_at');
+        }
 
         if ($searchValue !== '') {
             $base->where(function ($q) use ($searchValue) {
@@ -151,6 +164,8 @@ class SuperAdminController extends Controller
             1 => 'users.name',
             2 => 'users.role',
             3 => 'nursery_name',
+            4 => 'users.email_verified_at',
+            5 => 'users.created_at',
         ];
 
         $orderColumnIndex = (int) data_get($request->all(), 'order.0.column', 0);
@@ -204,6 +219,10 @@ class SuperAdminController extends Controller
                 'user' => '<div class="fw-semibold">' . e($row->name) . '</div><div class="text-muted small">' . e($row->email) . '</div>',
                 'role' => '<span class="badge bg-secondary">' . e($row->role) . '</span>',
                 'nursery' => e($row->nursery_name ?? '-'),
+                'verified' => $row->email_verified_at
+                    ? '<span class="badge bg-success">Yes</span><div class="text-muted small">' . e(\Illuminate\Support\Carbon::parse($row->email_verified_at)->format('d/m/Y')) . '</div>'
+                    : '<span class="badge bg-warning text-dark">No</span>',
+                'signed_up' => $row->created_at ? e(\Illuminate\Support\Carbon::parse($row->created_at)->format('d/m/Y H:i')) : '-',
                 'actions' => $actions,
             ];
         })->values();
@@ -396,8 +415,60 @@ class SuperAdminController extends Controller
         $rooms = $nursery->rooms()->orderBy('name')->get();
         $staff = $nursery->staffMembers()->where('role', 'staff')->orderBy('name')->get();
         $children = $nursery->children()->with('room:id,name')->orderBy('name')->get();
+        $dailyTextEnabled = app(\App\Services\DailyParentTextService::class)->isEnabledFor((int) $nursery->id);
 
-        return view('super_admin.nurseries.show', compact('nursery', 'rooms', 'staff', 'children'));
+        return view('super_admin.nurseries.show', compact('nursery', 'rooms', 'staff', 'children', 'dailyTextEnabled'));
+    }
+
+    /** Switch the daily text to parents on or off for one nursery. */
+    public function nurseryDailyTextUpdate(Request $request, Nursery $nursery)
+    {
+        $enabled = $request->boolean('daily_text_enabled');
+        app(\App\Services\DailyParentTextService::class)->setEnabledFor((int) $nursery->id, $enabled);
+
+        return back()->with('status', 'Daily text to parents ' . ($enabled ? 'switched on' : 'switched off') . ' for this nursery.');
+    }
+
+    /** Preview one child's daily text, and optionally send it as a test to a given number. */
+    public function nurseryDailyTextTest(Request $request, Nursery $nursery)
+    {
+        $validated = $request->validate([
+            'child_id' => ['required', 'integer'],
+            'date' => ['required', 'date'],
+            'phone' => ['nullable', 'string', 'max:30', 'required_if:send,1'],
+            'send' => ['nullable', 'in:0,1'],
+        ]);
+
+        $child = $nursery->children()->whereKey($validated['child_id'])->firstOrFail();
+        $text = app(\App\Services\DailyParentTextService::class)->build($child, \Carbon\Carbon::parse($validated['date']));
+
+        $request->flashOnly(['child_id', 'date', 'phone']);
+
+        if ($text === null) {
+            return back()->withErrors(['daily_text' => 'Nothing would be sent: the child was absent or not signed in on that day.']);
+        }
+
+        if (($validated['send'] ?? '0') !== '1') {
+            return back()->with('daily_text_preview', $text);
+        }
+
+        $sms = app(\App\Services\SmsService::class);
+        $availability = $sms->smsAvailability($validated['phone']);
+        if (!$availability['available']) {
+            return back()->with('daily_text_preview', $text)->withErrors(['daily_text' => (string) $availability['reason']]);
+        }
+
+        try {
+            $sms->send($availability['number'], $text);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('daily_text_preview', $text)->withErrors(['daily_text' => 'Test text could not be sent: ' . $e->getMessage()]);
+        }
+
+        return back()
+            ->with('daily_text_preview', $text)
+            ->with('status', 'Test text sent to ' . $availability['number'] . '.');
     }
 
     public function nurseryBillingUpdate(Request $request, Nursery $nursery)
@@ -426,6 +497,43 @@ class SuperAdminController extends Controller
         $nursery->save();
 
         return back()->with('status', 'Billing settings updated.');
+    }
+
+    /** Give free time: add months to the next charge date, or set the next charge date. */
+    public function nurseryFreeUntil(Request $request, Nursery $nursery)
+    {
+        $validated = $request->validate([
+            'free_months' => ['nullable', 'integer', 'min:1', 'max:24', 'required_without:next_charge_date'],
+            'next_charge_date' => ['nullable', 'date', 'after:today', 'required_without:free_months'],
+        ]);
+
+        if (!empty($validated['next_charge_date'])) {
+            $until = \Carbon\Carbon::parse($validated['next_charge_date'])->startOfDay();
+        } else {
+            $from = $nursery->current_period_end && $nursery->current_period_end->isFuture()
+                ? $nursery->current_period_end->copy()
+                : now();
+            $until = $from->addMonthsNoOverflow((int) $validated['free_months']);
+        }
+
+        app(\App\Services\NurseryBillingService::class)->setFreeUntil($nursery, $until);
+
+        return back()->with('status', 'Free until ' . $until->format('d/m/Y') . '. The next payment is taken on that date.');
+    }
+
+    public function nurseryBillingPause(Nursery $nursery)
+    {
+        $billing = app(\App\Services\NurseryBillingService::class);
+
+        if ($nursery->isBillingPaused()) {
+            $billing->resumeBilling($nursery);
+
+            return back()->with('status', 'Charging resumed.');
+        }
+
+        $billing->pauseBilling($nursery);
+
+        return back()->with('status', 'Charging paused. The nursery keeps working and is not charged.');
     }
 
     public function nurseryDisableUpdate(Request $request, Nursery $nursery)
@@ -529,7 +637,7 @@ class SuperAdminController extends Controller
         $data = $rows->map(function ($row) {
             $detailsUrl = route('super_admin.transactions.show', ['payment' => $row->id]);
             $paidAt = $row->paid_at ? \Illuminate\Support\Carbon::parse($row->paid_at) : null;
-            $paidLabel = $paidAt ? $paidAt->format('M d, Y g:i A') : '-';
+            $paidLabel = $paidAt ? $paidAt->format('d/m/Y g:i A') : '-';
 
             $amount = $row->amount !== null ? ((int) $row->amount) : null;
             $currency = strtoupper((string) ($row->currency ?? ''));
@@ -610,17 +718,5 @@ class SuperAdminController extends Controller
         } while (PaymentLink::where('token', $token)->exists());
 
         return $token;
-    }
-
-    private function deleteUpload(?string $path): void
-    {
-        if (!$path) {
-            return;
-        }
-
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 }

@@ -14,10 +14,15 @@ class NurseryMenu extends Model
         'title',
         'week_start',
         'notes',
+        'layout',
+        'meals',
     ];
 
     protected $casts = [
         'week_start' => 'date',
+        // Only set for a week with custom days / meal columns (see App\Support\MenuLayout).
+        'layout' => 'array',
+        'meals' => 'array',
     ];
 
     public function nursery()

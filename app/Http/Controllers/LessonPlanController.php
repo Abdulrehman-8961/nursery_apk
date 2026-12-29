@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\LessonPlan;
 use App\Models\LessonPlanCourse;
 use App\Models\Room;
@@ -11,6 +13,8 @@ use Illuminate\Support\Str;
 
 class LessonPlanController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -206,8 +210,8 @@ class LessonPlanController extends Controller
             abort(404);
         }
 
-        $fullPath = public_path($path);
-        if (!is_file($fullPath)) {
+        $fullPath = Uploads::path($path);
+        if (!$fullPath) {
             abort(404);
         }
 
@@ -401,18 +405,10 @@ class LessonPlanController extends Controller
             $originalName = $file->getClientOriginalName();
             $mimeType = $file->getClientMimeType();
             $size = $file->getSize();
-            $extension = $file->getClientOriginalExtension() ?: 'bin';
-            $destination = public_path('uploads/curriculum-folders');
-
-            if (!is_dir($destination)) {
-                mkdir($destination, 0755, true);
-            }
-
-            $filename = 'curriculum_' . Str::random(16) . '.' . $extension;
-            $file->move($destination, $filename);
+            $path = Uploads::store($file, 'curriculum-folders', 'curriculum_');
 
             $stored[] = [
-                'path' => 'uploads/curriculum-folders/' . $filename,
+                'path' => $path,
                 'original_name' => $originalName,
                 'mime_type' => $mimeType,
                 'size' => $size,
@@ -421,18 +417,6 @@ class LessonPlanController extends Controller
         }
 
         return $stored;
-    }
-
-    private function deleteUpload(?string $path): void
-    {
-        if (!$path) {
-            return;
-        }
-
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 
     private function resolveNursery($user)

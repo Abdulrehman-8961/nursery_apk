@@ -41,14 +41,14 @@ class WeeklyPlanController extends Controller
 
         $categories = $allCategories->where('is_active', true)->values();
 
-        // Headings are week-specific: new weeks start with placeholders.
+        // Headings are week-specific: new weeks start with the default headings (section 7).
         if ($allCategories->isEmpty()) {
-            foreach (range(1, 5) as $i) {
+            foreach (WeeklyPlanCategory::DEFAULT_TITLES as $index => $title) {
                 WeeklyPlanCategory::create([
                     'nursery_id' => $nursery->id,
                     'weekly_plan_id' => $plan->id,
-                    'title' => 'Heading ' . $i,
-                    'sort_order' => $i - 1,
+                    'title' => $title,
+                    'sort_order' => $index,
                     'is_active' => true,
                 ]);
             }

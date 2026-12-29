@@ -29,7 +29,7 @@
         'nursery' => $nursery,
         'mode' => 'pdf',
         'title' => 'Child profile form',
-        'meta' => $child->name . ' - Generated ' . $generatedAt->format('d M Y'),
+        'meta' => $child->name . ' - Generated ' . $generatedAt->format('d/m/Y'),
     ])
 
     <h2>General details</h2>
@@ -37,8 +37,8 @@
         <tr><th>Child name</th><td>{{ $child->name ?: '-' }}</td></tr>
         <tr><th>Surname</th><td>{{ data_get($about, 'surname') ?: '-' }}</td></tr>
         <tr><th>Hebrew name</th><td>{{ data_get($about, 'hebrew_name') ?: '-' }}</td></tr>
-        <tr><th>Date of birth</th><td>{{ $child->date_of_birth?->format('d M Y') ?: '-' }}</td></tr>
-        <tr><th>Age</th><td>{{ $child->age ?: '-' }}</td></tr>
+        <tr><th>Date of birth</th><td>{{ $child->date_of_birth?->format('d/m/Y') ?: '-' }}</td></tr>
+        <tr><th>Age</th><td>{{ \App\Support\ChildAge::label($child) ?: '-' }}</td></tr>
         <tr><th>Room</th><td>{{ $child->room?->name ?: '-' }}</td></tr>
         <tr><th>Country of birth</th><td>{{ $child->country_of_birth ?: '-' }}</td></tr>
         <tr><th>Gender</th><td>{{ $child->gender ?: '-' }}</td></tr>

@@ -18,7 +18,8 @@ return [
     // The Android app is not subject to CORS; these rules matter for browser clients
     // (e.g. Flutter web builds) calling the token-based API. Auth is a bearer token, not
     // cookies, so credentials stay disabled.
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    // files/* = signed upload links, so a Flutter web build can show photos.
+    'paths' => ['api/*', 'sanctum/csrf-cookie', 'files/*'],
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 

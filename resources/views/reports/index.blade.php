@@ -78,8 +78,10 @@
                             <p class="section-subtitle mb-0">Counts by action type for the selected range.</p>
                         </div>
                         <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
-                            <a class="btn btn-outline-primary" href="{{ route('reports.attendance.index') }}">Attendance report</a>
-                            <a class="btn btn-outline-primary" href="{{ route('reports.print-customisation') }}">Print customisation</a>
+                            <a class="btn btn-outline-primary" href="{{ route('reports.staff-activity.index') }}">Staff Reports</a>
+                            <a class="btn btn-outline-primary" href="{{ route('reports.incidents.index') }}">Incident Reports</a>
+                            <a class="btn btn-outline-primary" href="{{ route('reports.medical-events.index') }}">Medical Events</a>
+                            <a class="btn btn-outline-primary" href="{{ route('reports.attendance.index') }}">Attendance</a>
                         </div>
                     </div>
                     <canvas id="summaryChart"></canvas>

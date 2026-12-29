@@ -17,15 +17,28 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Uploaded files: only through the signed links pages hand out (App\Support\Uploads::url()).
+// The file is named in the query (/files?path=...), not in the address: on the live site the CDN
+// drops the query string of addresses ending in .png/.jpg, which removed the signature.
+Route::get('/files', [App\Http\Controllers\UploadFileController::class, 'show'])
+    ->middleware('signed:relative')
+    ->name('uploads.show');
+
 Route::get('/privacy', function () {
     return view('privacy');
-});
+})->name('privacy');
 
 Route::get('/terms', function () {
     return view('terms');
-});
+})->name('terms');
 
 Auth::routes(['verify' => true]);
+
+// Section 8: two-step login. The code step after a correct password (no one is signed in yet).
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::get('/two-factor-challenge', [App\Http\Controllers\TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
+    Route::post('/two-factor-challenge', [App\Http\Controllers\TwoFactorController::class, 'challenge'])->name('two-factor.challenge.store');
+});
 
 Route::post('/impersonation/stop', [App\Http\Controllers\ImpersonationController::class, 'stop'])
     ->name('impersonation.stop')
@@ -61,28 +74,47 @@ Route::prefix('super-admin')
         Route::get('/nurseries/data', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseriesData'])->name('nurseries.data');
         Route::get('/nurseries/{nursery}', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryShow'])->name('nurseries.show');
         Route::post('/nurseries/{nursery}/disable', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryDisableUpdate'])->name('nurseries.disable.update');
+        Route::post('/nurseries/{nursery}/daily-text', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryDailyTextUpdate'])->name('nurseries.daily-text.update');
+        Route::post('/nurseries/{nursery}/daily-text/test', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryDailyTextTest'])->name('nurseries.daily-text.test');
         Route::post('/nurseries/{nursery}/billing', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryBillingUpdate'])->name('nurseries.billing.update');
+        Route::post('/nurseries/{nursery}/billing/free-until', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryFreeUntil'])->name('nurseries.billing.free-until');
+        Route::post('/nurseries/{nursery}/billing/pause', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'nurseryBillingPause'])->name('nurseries.billing.pause');
         Route::get('/transactions', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'transactions'])->name('transactions.index');
         Route::get('/transactions/data', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'transactionsData'])->name('transactions.data');
         Route::get('/transactions/{payment}', [App\Http\Controllers\SuperAdmin\SuperAdminController::class, 'transactionShow'])->name('transactions.show');
     });
+
+// The mobile app's "Pay and activate": a short-lived signed link that signs the owner in on
+// the website and opens the billing page (the card form is the website's Square checkout).
+Route::get('/billing/app-checkout/{user}', [App\Http\Controllers\BillingController::class, 'appCheckout'])
+    ->middleware('signed')
+    ->name('billing.app-checkout');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/nursery/create', [App\Http\Controllers\NurseryController::class, 'create'])->name('nurseries.create');
     Route::post('/nursery', [App\Http\Controllers\NurseryController::class, 'store'])->name('nurseries.store');
     Route::get('/profile', [App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    // Section 8: two-step login settings on the profile page.
+    Route::post('/two-factor/enable', [App\Http\Controllers\TwoFactorController::class, 'enable'])->name('two-factor.enable');
+    Route::post('/two-factor/confirm', [App\Http\Controllers\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+    Route::post('/two-factor/recovery-codes', [App\Http\Controllers\TwoFactorController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
+    Route::delete('/two-factor', [App\Http\Controllers\TwoFactorController::class, 'disable'])->name('two-factor.disable');
+    Route::delete('/two-factor/users/{staff}', [App\Http\Controllers\TwoFactorController::class, 'reset'])->name('two-factor.reset');
     Route::get('/billing', [App\Http\Controllers\BillingController::class, 'show'])->name('billing.subscribe');
     Route::get('/billing/history', [App\Http\Controllers\BillingController::class, 'history'])->name('billing.history');
     Route::get('/billing/invoices/{payment}', [App\Http\Controllers\BillingController::class, 'invoice'])->name('billing.invoice');
     Route::post('/billing/checkout', [App\Http\Controllers\BillingController::class, 'checkout'])->name('billing.checkout');
     Route::post('/billing/confirm', [App\Http\Controllers\BillingController::class, 'confirm'])->name('billing.confirm');
-    Route::get('/sms-demo', [App\Http\Controllers\SmsController::class, 'index'])->name('sms-demo.index');
-    Route::post('/sms-demo', [App\Http\Controllers\SmsController::class, 'store'])->name('sms-demo.store');
+    Route::post('/billing/trial', [App\Http\Controllers\BillingController::class, 'startTrial'])->name('billing.trial');
+    Route::post('/billing/trial/cancel', [App\Http\Controllers\BillingController::class, 'cancelTrial'])->name('billing.trial.cancel');
+    // Route::get('/sms-demo', [App\Http\Controllers\SmsController::class, 'index'])->name('sms-demo.index');
+    // Route::post('/sms-demo', [App\Http\Controllers\SmsController::class, 'store'])->name('sms-demo.store');
 });
 
 Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function () {
     Route::get('/calendar', [App\Http\Controllers\CalendarController::class, 'index'])->name('calendar.index');
+    Route::get('/search', [App\Http\Controllers\SearchController::class, 'index'])->name('search');
     Route::post('/calendar', [App\Http\Controllers\CalendarController::class, 'store'])->name('calendar.store');
     Route::get('/calendar/{event}/edit', [App\Http\Controllers\CalendarController::class, 'edit'])->name('calendar.edit');
     Route::put('/calendar/{event}', [App\Http\Controllers\CalendarController::class, 'update'])->name('calendar.update');
@@ -92,8 +124,13 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::post('/rooms', [App\Http\Controllers\RoomController::class, 'store'])->name('rooms.store');
     Route::get('/rooms/{room}/edit', [App\Http\Controllers\RoomController::class, 'edit'])->name('rooms.edit');
     Route::put('/rooms/{room}', [App\Http\Controllers\RoomController::class, 'update'])->name('rooms.update');
+    Route::delete('/rooms/{room}', [App\Http\Controllers\RoomController::class, 'destroy'])->name('rooms.destroy');
+    // Staff fill in their own staff file ("My Profile").
+    Route::get('/my-profile', [App\Http\Controllers\StaffController::class, 'myProfile'])->name('staff.my-profile');
+    Route::put('/my-profile', [App\Http\Controllers\StaffController::class, 'updateMyProfile'])->name('staff.my-profile.update');
     Route::get('/staff', [App\Http\Controllers\StaffController::class, 'index'])->name('staff.index');
     Route::get('/staff/create', [App\Http\Controllers\StaffController::class, 'create'])->name('staff.create');
+    Route::get('/staff/blank-form.pdf', [App\Http\Controllers\StaffController::class, 'blankForm'])->name('staff.blank-form');
     Route::post('/staff', [App\Http\Controllers\StaffController::class, 'store'])->name('staff.store');
     Route::get('/staff/{staff}/profile.pdf', [App\Http\Controllers\StaffController::class, 'downloadProfile'])->name('staff.profile.download');
     Route::get('/staff/{staff}/documents', [App\Http\Controllers\StaffDocumentController::class, 'index'])->name('staff.documents.index');
@@ -112,9 +149,16 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::delete('/staff/{staff}', [App\Http\Controllers\StaffController::class, 'destroy'])->name('staff.delete');
     Route::delete('/staff/invitations/{invitation}', [App\Http\Controllers\StaffController::class, 'destroyInvitation'])->name('staff.invitation.delete');
     Route::post('/staff/invite', [App\Http\Controllers\StaffController::class, 'invite'])->name('staff.invite');
-    Route::get('/staff/overview', [App\Http\Controllers\SectionOverviewController::class, 'staff'])->name('staff.overview');
+    Route::get('/staff/overview', fn () => redirect()->route(auth()->user()?->role === 'nursery' ? 'staff.index' : 'staff.my-profile'))->name('staff.overview');
     Route::get('/staff-records', [App\Http\Controllers\StaffRecordsController::class, 'index'])->name('staff.records');
     Route::get('/staff-records/sign-in-out', [App\Http\Controllers\StaffRecordsController::class, 'signInOut'])->name('staff.records.sign-in-out');
+    // Section 8: staff rota and live ratios (tabs on Staff > Sign In / Out).
+    Route::get('/staff-records/rota', [App\Http\Controllers\StaffRotaController::class, 'index'])->name('staff.rota');
+    Route::post('/staff-records/rota/shifts', [App\Http\Controllers\StaffRotaController::class, 'store'])->name('staff.rota.shifts.store');
+    Route::put('/staff-records/rota/shifts/{shift}', [App\Http\Controllers\StaffRotaController::class, 'update'])->name('staff.rota.shifts.update');
+    Route::delete('/staff-records/rota/shifts/{shift}', [App\Http\Controllers\StaffRotaController::class, 'destroy'])->name('staff.rota.shifts.destroy');
+    Route::post('/staff-records/rota/copy-week', [App\Http\Controllers\StaffRotaController::class, 'copyWeek'])->name('staff.rota.copy-week');
+    Route::get('/staff-records/ratios', [App\Http\Controllers\StaffRotaController::class, 'ratios'])->name('staff.ratios');
     Route::get('/staff-records/attendance/{staff}', [App\Http\Controllers\StaffRecordsController::class, 'attendanceHistory'])->name('staff.records.attendance-history');
     Route::get('/staff-records/dbs-records', [App\Http\Controllers\StaffRecordsController::class, 'dbsRecords'])->name('staff.records.dbs');
     Route::get('/staff-records/training-certificates', [App\Http\Controllers\StaffRecordsController::class, 'trainingCertificates'])->name('staff.records.training');
@@ -124,7 +168,7 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::get('/staff-records/key-children/print', [App\Http\Controllers\StaffRecordsController::class, 'keyChildrenPrint'])->name('staff.records.key-children.print');
     Route::post('/staff-records/attendance', [App\Http\Controllers\StaffRecordsController::class, 'storeAttendance'])->name('staff.attendance.store');
     Route::get('/children', [App\Http\Controllers\ChildController::class, 'index'])->name('children.index');
-    Route::get('/children/overview', [App\Http\Controllers\SectionOverviewController::class, 'children'])->name('children.overview');
+    Route::get('/children/overview', fn () => redirect()->route('children.index'))->name('children.overview');
     Route::get('/children/records', [App\Http\Controllers\ChildRecordsController::class, 'index'])->name('children.records');
     Route::get('/children/records/all-about-me', [App\Http\Controllers\ChildRecordsController::class, 'allAboutMe'])->name('children.records.all-about-me');
     Route::get('/children/records/contracts', [App\Http\Controllers\ChildRecordsController::class, 'contracts'])->name('children.records.contracts');
@@ -136,6 +180,9 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::get('/children/learning-journey', [App\Http\Controllers\ChildRecordsController::class, 'learningJourney'])->name('children.learning-journey');
     Route::get('/children/export.csv', [App\Http\Controllers\ChildController::class, 'exportCsv'])->name('children.export.csv');
     Route::get('/children/export.pdf', [App\Http\Controllers\ChildController::class, 'exportPdf'])->name('children.export.pdf');
+    Route::get('/children/no-text-contacts', [App\Http\Controllers\ChildController::class, 'noTextContacts'])->name('children.no-text-contacts');
+    Route::get('/children/no-text-contacts.pdf', [App\Http\Controllers\ChildController::class, 'noTextContactsPdf'])->name('children.no-text-contacts.pdf');
+    Route::get('/children/no-text-contacts.csv', [App\Http\Controllers\ChildController::class, 'noTextContactsCsv'])->name('children.no-text-contacts.csv');
     Route::get('/children/create', [App\Http\Controllers\ChildController::class, 'create'])->name('children.create');
     Route::post('/children', [App\Http\Controllers\ChildController::class, 'store'])->name('children.store');
     Route::get('/children/{child}/menu-plans', [App\Http\Controllers\ChildMenuPlanController::class, 'index'])->name('children.menu-plans.index');
@@ -146,14 +193,16 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::get('/children/menu-plans/{menuPlan}/download', [App\Http\Controllers\ChildMenuPlanController::class, 'download'])->name('children.menu-plans.download');
     Route::get('/children/{child}/edit', [App\Http\Controllers\ChildController::class, 'edit'])->name('children.edit');
     Route::get('/children/{child}/profile.pdf', [App\Http\Controllers\ChildController::class, 'downloadProfile'])->name('children.profile.download');
+    Route::get('/children/{child}/about.pdf', [App\Http\Controllers\ChildController::class, 'downloadAbout'])->name('children.about.download');
     Route::get('/children/{child}/logs/today/download', [App\Http\Controllers\ChildController::class, 'downloadTodayLogs'])->name('children.logs.today.download');
+    Route::get('/children/required-files/{file}/open', [App\Http\Controllers\ChildController::class, 'openRequiredFile'])->name('children.required-files.open');
     Route::get('/children/required-files/{file}/download', [App\Http\Controllers\ChildController::class, 'downloadRequiredFile'])->name('children.required-files.download');
     Route::put('/children/{child}', [App\Http\Controllers\ChildController::class, 'update'])->name('children.update');
     Route::delete('/children/{child}', [App\Http\Controllers\ChildController::class, 'destroy'])->name('children.destroy');
-    Route::get('/curriculum', [App\Http\Controllers\SectionOverviewController::class, 'curriculum'])->name('curriculum.index');
+    Route::get('/curriculum', fn () => redirect()->route('weekly-plans.index'))->name('curriculum.index');
     Route::get('/curriculum/areas', [App\Http\Controllers\CurriculumController::class, 'areas'])->name('curriculum.areas');
     Route::get('/curriculum/folders', [App\Http\Controllers\CurriculumController::class, 'folders'])->name('curriculum.folders');
-    Route::get('/tracking', [App\Http\Controllers\SectionOverviewController::class, 'tracking'])->name('tracking.index');
+    Route::get('/tracking', fn () => redirect()->route('tracking.termly-tracking'))->name('tracking.index');
     Route::get('/tracking/termly-tracking', [App\Http\Controllers\TrackingController::class, 'termlyTracking'])->name('tracking.termly-tracking');
     Route::get('/tracking/termly-reminders', [App\Http\Controllers\TrackingController::class, 'termlyReminders'])->name('tracking.termly-reminders');
     Route::get('/tracking/27-month-check', [App\Http\Controllers\TrackingController::class, 'twentySevenMonthCheck'])->name('tracking.27-month-check');
@@ -165,7 +214,7 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::put('/tracking/reviews/{review}', [App\Http\Controllers\ChildProgressReviewController::class, 'update'])->name('tracking.reviews.update');
     Route::delete('/tracking/reviews/{review}', [App\Http\Controllers\ChildProgressReviewController::class, 'destroy'])->name('tracking.reviews.destroy');
     Route::get('/tracking/reviews/{review}/download', [App\Http\Controllers\ChildProgressReviewController::class, 'download'])->name('tracking.reviews.download');
-    Route::get('/compliance', [App\Http\Controllers\SectionOverviewController::class, 'compliance'])->name('compliance.index');
+    Route::get('/compliance', fn () => redirect()->route('ofsted-ready.inspection-dashboard'))->name('compliance.index');
     Route::get('/compliance/policies', [App\Http\Controllers\CompliancePolicyController::class, 'index'])->name('compliance.policies.index');
     Route::get('/compliance/policies/{policy}', [App\Http\Controllers\CompliancePolicyController::class, 'show'])->name('compliance.policies.show');
     Route::get('/compliance/policies/{policy}/edit', [App\Http\Controllers\CompliancePolicyController::class, 'edit'])->name('compliance.policies.edit');
@@ -185,7 +234,7 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::get('/compliance/incidents/{incident}/edit', [App\Http\Controllers\ComplianceIncidentFormController::class, 'edit'])->name('compliance.incidents.edit');
     Route::put('/compliance/incidents/{incident}', [App\Http\Controllers\ComplianceIncidentFormController::class, 'update'])->name('compliance.incidents.update');
     Route::get('/compliance/incidents/{incident}/download', [App\Http\Controllers\ComplianceIncidentFormController::class, 'download'])->name('compliance.incidents.download');
-    Route::get('/ofsted-ready', [App\Http\Controllers\OfstedReadyController::class, 'index'])->name('ofsted-ready.index');
+    Route::get('/ofsted-ready', fn () => redirect()->route('ofsted-ready.inspection-dashboard'))->name('ofsted-ready.index');
     Route::get('/ofsted-ready/policies', [App\Http\Controllers\CompliancePolicyController::class, 'index'])->name('ofsted-ready.policies');
     Route::get('/ofsted-ready/fire-drills', [App\Http\Controllers\OfstedReadyController::class, 'fireDrills'])->name('ofsted-ready.fire-drills');
     Route::get('/ofsted-ready/fire-plan', [App\Http\Controllers\OfstedReadyController::class, 'firePlan'])->name('ofsted-ready.fire-plan');
@@ -217,26 +266,29 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::get('/compliance/fire-safety/risk-assessments/{assessment}/download', [App\Http\Controllers\FireRiskAssessmentController::class, 'download'])->name('fire-safety.risk-assessments.download');
     Route::get('/compliance/fire-safety/risk-assessments/{assessment}', [App\Http\Controllers\FireRiskAssessmentController::class, 'show'])->name('fire-safety.risk-assessments.show');
     Route::get('/ofsted-ready/inspection-readiness-dashboard', [App\Http\Controllers\OfstedReadyController::class, 'inspectionDashboard'])->name('ofsted-ready.inspection-dashboard');
-    Route::get('/ofsted-ready/missing-documents', [App\Http\Controllers\OfstedReadyController::class, 'missingDocuments'])->name('ofsted-ready.missing-documents');
-    Route::get('/ofsted-ready/expiring-certificates', [App\Http\Controllers\OfstedReadyController::class, 'expiringCertificates'])->name('ofsted-ready.expiring-certificates');
+    Route::get('/ofsted-ready/missing-documents', fn () => redirect()->route('ofsted-ready.todo', ['show' => 'documents']))->name('ofsted-ready.missing-documents');
+    Route::get('/ofsted-ready/expiring-certificates', fn () => redirect()->route('ofsted-ready.todo', ['show' => 'certificates']))->name('ofsted-ready.expiring-certificates');
     Route::get('/ofsted-ready/evidence-folder', [App\Http\Controllers\OfstedReadyController::class, 'evidenceFolder'])->name('ofsted-ready.evidence-folder');
     Route::get('/ofsted-ready/parent-feedback', [App\Http\Controllers\OfstedReadyController::class, 'parentFeedback'])->name('ofsted-ready.parent-feedback');
-    Route::get('/ofsted-ready/policy-review-dates', [App\Http\Controllers\OfstedReadyController::class, 'policyReviewDates'])->name('ofsted-ready.policy-review-dates');
-    Route::get('/ofsted-ready/action-list', [App\Http\Controllers\OfstedReadyController::class, 'actionList'])->name('ofsted-ready.action-list');
+    Route::get('/ofsted-ready/policy-review-dates', fn () => redirect()->route('ofsted-ready.todo', ['show' => 'policies']))->name('ofsted-ready.policy-review-dates');
+    Route::get('/ofsted-ready/to-do', [App\Http\Controllers\OfstedReadyController::class, 'todo'])->name('ofsted-ready.todo');
+    Route::get('/ofsted-ready/action-list', fn () => redirect()->route('ofsted-ready.todo'))->name('ofsted-ready.action-list');
     Route::get('/ofsted-ready/checklist', [App\Http\Controllers\OfstedReadyController::class, 'checklist'])->name('ofsted-ready.checklist');
     Route::get('/ofsted-ready/safer-sleep-checklist', [App\Http\Controllers\OfstedReadyController::class, 'saferSleepChecklist'])->name('ofsted-ready.safer-sleep-checklist');
-    Route::get('/compliance/safeguarding', [App\Http\Controllers\SectionOverviewController::class, 'safeguarding'])->name('compliance.safeguarding');
+    // Safety & Safeguarding opens its main page (Safeguarding Concerns) directly; the old overview
+    // pages of links redirect there. The app still reads their data from SectionOverviewController.
+    Route::redirect('/compliance/safeguarding', '/compliance/safeguarding/concerns')->name('compliance.safeguarding');
     Route::get('/compliance/safeguarding/concerns', [App\Http\Controllers\SafeguardingConcernController::class, 'index'])->name('safeguarding.concerns.index');
     Route::post('/compliance/safeguarding/concerns', [App\Http\Controllers\SafeguardingConcernController::class, 'store'])->name('safeguarding.concerns.store');
     Route::get('/compliance/safeguarding/concerns/{concern}/edit', [App\Http\Controllers\SafeguardingConcernController::class, 'edit'])->name('safeguarding.concerns.edit');
     Route::put('/compliance/safeguarding/concerns/{concern}', [App\Http\Controllers\SafeguardingConcernController::class, 'update'])->name('safeguarding.concerns.update');
     Route::get('/compliance/safeguarding/concerns/{concern}/download', [App\Http\Controllers\SafeguardingConcernController::class, 'download'])->name('safeguarding.concerns.download');
-    Route::get('/compliance/health-and-safety', [App\Http\Controllers\SectionOverviewController::class, 'healthSafety'])->name('compliance.health-safety');
+    Route::redirect('/compliance/health-and-safety', '/compliance/safeguarding/concerns')->name('compliance.health-safety');
     Route::get('/outings', [App\Http\Controllers\OutingController::class, 'index'])->name('outings.index');
-    Route::get('/outings/register', [App\Http\Controllers\OutingController::class, 'register'])->name('outings.register');
-    Route::get('/outings/cards', [App\Http\Controllers\OutingController::class, 'cards'])->name('outings.cards');
-    Route::get('/outings/risk-assessments', [App\Http\Controllers\OutingController::class, 'riskAssessments'])->name('outings.risk-assessments');
-    Route::get('/outings/checklist', [App\Http\Controllers\OutingController::class, 'checklist'])->name('outings.checklist');
+    Route::get('/outings/register', fn () => redirect()->route('outings.index'))->name('outings.register');
+    Route::get('/outings/cards', fn () => redirect()->route('outings.index'))->name('outings.cards');
+    Route::get('/outings/risk-assessments', fn () => redirect()->route('outings.index'))->name('outings.risk-assessments');
+    Route::get('/outings/checklist', fn () => redirect()->route('outings.index'))->name('outings.checklist');
     Route::get('/outings/create', [App\Http\Controllers\OutingController::class, 'create'])->name('outings.create');
     Route::post('/outings', [App\Http\Controllers\OutingController::class, 'store'])->name('outings.store');
     Route::get('/outings/{outing}/edit', [App\Http\Controllers\OutingController::class, 'edit'])->name('outings.edit');
@@ -244,21 +296,95 @@ Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function 
     Route::delete('/outings/{outing}', [App\Http\Controllers\OutingController::class, 'destroy'])->name('outings.destroy');
     Route::get('/outings/{outing}/register.pdf', [App\Http\Controllers\OutingController::class, 'downloadRegister'])->name('outings.register.download');
     Route::get('/outings/{outing}/card.pdf', [App\Http\Controllers\OutingController::class, 'downloadCard'])->name('outings.card.download');
-    Route::get('/stock', [App\Http\Controllers\SectionOverviewController::class, 'stock'])->name('stock.index');
-    Route::get('/stock/list', [App\Http\Controllers\SectionOverviewController::class, 'stockList'])->name('stock.list');
-    Route::get('/stock/inventory', [App\Http\Controllers\SectionOverviewController::class, 'inventory'])->name('stock.inventory');
-    Route::get('/stock/low-stock-alerts', [App\Http\Controllers\SectionOverviewController::class, 'lowStockAlerts'])->name('stock.low-stock-alerts');
-    Route::get('/stock/export-stock-report', [App\Http\Controllers\SectionOverviewController::class, 'exportStockReport'])->name('stock.export-report');
-    Route::get('/stock/orders', [App\Http\Controllers\SectionOverviewController::class, 'orders'])->name('stock.orders');
-    Route::get('/finance', [App\Http\Controllers\SectionOverviewController::class, 'finance'])->name('finance.index');
+    Route::get('/stock', fn () => redirect()->route('low-stock.index'))->name('stock.index');
+    Route::get('/stock/list', fn () => redirect()->route('low-stock.index'))->name('stock.list');
+    Route::get('/stock/inventory', fn () => redirect()->route('low-stock.index'))->name('stock.inventory');
+    Route::get('/stock/low-stock-alerts', fn () => redirect()->route('low-stock.index', ['show' => 'low']))->name('stock.low-stock-alerts');
+    Route::get('/stock/export-stock-report', fn () => redirect()->route('low-stock.index'))->name('stock.export-report');
+    Route::get('/stock/orders', fn () => redirect()->route('low-stock.history'))->name('stock.orders');
+    Route::get('/finance', fn () => redirect()->route(auth()->user()?->role === 'nursery' ? 'parent-fees.index' : 'finance.funding-codes'))->name('finance.index');
     Route::get('/finance/invoices', [App\Http\Controllers\SectionOverviewController::class, 'financeInvoices'])->name('finance.invoices');
     Route::get('/finance/funding-codes', [App\Http\Controllers\SectionOverviewController::class, 'financeFundingCodes'])->name('finance.funding-codes');
-    Route::get('/settings', [App\Http\Controllers\SectionOverviewController::class, 'settings'])->name('settings.index');
+    // Parent Fees (section 8): parent invoices, payments and fee settings. Owners only (checked in the controller).
+    Route::prefix('/parent-fees')->name('parent-fees.')->controller(App\Http\Controllers\ParentInvoiceController::class)->group(function () {
+        Route::get('/invoices', 'index')->name('index');
+        Route::post('/invoices/generate', 'generate')->name('generate');
+        Route::post('/invoices', 'store')->name('store');
+        Route::get('/invoices/{invoice}', 'show')->name('show');
+        Route::get('/invoices/{invoice}/print', 'print')->name('print');
+        Route::put('/invoices/{invoice}', 'update')->name('update');
+        Route::delete('/invoices/{invoice}', 'destroy')->name('destroy');
+        Route::post('/invoices/{invoice}/lines', 'addLine')->name('lines.store');
+        Route::delete('/invoices/{invoice}/lines/{line}', 'deleteLine')->name('lines.destroy');
+        Route::post('/invoices/{invoice}/send', 'send')->name('send');
+        Route::post('/invoices/{invoice}/remind', 'remind')->name('remind');
+        Route::post('/invoices/{invoice}/void', 'void')->name('void');
+        Route::post('/invoices/{invoice}/payments', 'recordPayment')->name('payments.store');
+        Route::delete('/invoices/{invoice}/payments/{payment}', 'deletePayment')->name('payments.destroy');
+        Route::post('/invoices/{invoice}/sync', 'sync')->name('sync');
+        Route::post('/invoices/{invoice}/direct-debit/collect', 'collectDirectDebit')->name('direct-debit.collect');
+        Route::post('/invoices/{invoice}/direct-debit/sync', 'syncDirectDebit')->name('direct-debit.sync');
+        Route::get('/settings', 'settings')->name('settings');
+        Route::put('/settings', 'saveSettings')->name('settings.update');
+    });
+    Route::get('/settings', fn () => redirect()->route(auth()->user()?->role === 'nursery' ? 'nurseries.create' : 'rooms.create'))->name('settings.index');
 });
 
 Route::get('/staff/invite/{token}', [App\Http\Controllers\StaffInvitationController::class, 'show'])->name('staff.invite.show');
 Route::post('/staff/invite/{token}', [App\Http\Controllers\StaffInvitationController::class, 'store'])->name('staff.invite.store');
 Route::post('/square/webhook', [App\Http\Controllers\BillingController::class, 'square_webhook'])->name('square.webhook');
+// Enquiries and waiting list (section 8): the nursery's public enquiry form, and the staff pages.
+Route::get('/enquire/{token}', [App\Http\Controllers\EnquiryFormController::class, 'show'])->name('enquiry-form.show')->middleware('throttle:60,1');
+Route::post('/enquire/{token}', [App\Http\Controllers\EnquiryFormController::class, 'submit'])->name('enquiry-form.submit')->middleware('throttle:6,1');
+Route::controller(App\Http\Controllers\EnquiryController::class)->prefix('/enquiries')->name('enquiries.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('/occupancy', 'occupancy')->name('occupancy');
+    Route::get('/{enquiry}', 'show')->whereNumber('enquiry')->name('show');
+    Route::put('/{enquiry}', 'update')->whereNumber('enquiry')->name('update');
+    Route::post('/{enquiry}/enrol', 'enrol')->whereNumber('enquiry')->name('enrol');
+    Route::delete('/{enquiry}', 'destroy')->whereNumber('enquiry')->name('destroy');
+});
+// New child registration: the nursery's public link where parents register a new child, and the
+// staff list where those registrations are approved (child joins a room) or rejected.
+Route::get('/register-child/{token}', [App\Http\Controllers\ChildRegistrationFormController::class, 'show'])->name('child-registration.show')->middleware('throttle:60,1');
+Route::post('/register-child/{token}', [App\Http\Controllers\ChildRegistrationFormController::class, 'submit'])->name('child-registration.submit')->middleware('throttle:6,1');
+Route::controller(App\Http\Controllers\ChildRegistrationController::class)->prefix('/children/registrations')->name('child-registrations.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{registration}', 'show')->whereNumber('registration')->name('show');
+    Route::post('/{registration}/approve', 'approve')->whereNumber('registration')->name('approve');
+    Route::delete('/{registration}', 'destroy')->whereNumber('registration')->name('destroy');
+});
+// Parent login (section 8): the family area for parent accounts, and the invitation link.
+Route::view('/family/direct-debit/done', 'family.direct_debit_done')->name('family.direct-debit.done');
+Route::get('/family/invite/{token}', [App\Http\Controllers\FamilyInviteController::class, 'show'])->name('family.invite.show')->middleware('throttle:30,1');
+Route::post('/family/invite/{token}', [App\Http\Controllers\FamilyInviteController::class, 'accept'])->name('family.invite.accept')->middleware('throttle:10,1');
+Route::prefix('/family')->name('family.')->controller(App\Http\Controllers\FamilyController::class)->group(function () {
+    Route::get('/', 'home')->name('home');
+    Route::get('/photos', 'photos')->name('photos');
+    Route::get('/messages', 'messages')->name('messages');
+    Route::post('/messages', 'sendMessage')->name('messages.store')->middleware('throttle:20,1');
+    Route::get('/permissions', 'permissions')->name('permissions');
+    Route::put('/permissions', 'savePermissions')->name('permissions.update');
+    Route::get('/invoices', 'invoices')->name('invoices');
+    Route::get('/direct-debit', 'directDebit')->name('direct-debit')->middleware('throttle:10,1');
+    Route::get('/account', 'account')->name('account');
+    Route::put('/account', 'saveAccount')->name('account.update');
+});
+// Nursery side: invite parents to a child, remove access, and the Parent messages page.
+Route::controller(App\Http\Controllers\ParentAccessController::class)->group(function () {
+    Route::post('/children/{child}/parents/invite', 'invite')->name('children.parents.invite')->middleware('throttle:20,1');
+    Route::delete('/children/{child}/parents/{parent}', 'remove')->name('children.parents.remove');
+    Route::get('/parent-messages', 'index')->name('parent-messages.index');
+    Route::get('/parent-messages/{child}', 'show')->name('parent-messages.show');
+    Route::post('/parent-messages/{child}', 'reply')->name('parent-messages.reply');
+});
+// Parent invoice link from the email (no login; long random token) and the nursery's own Square webhook.
+Route::get('/invoice/{token}', [App\Http\Controllers\PublicInvoiceController::class, 'show'])->name('parent-invoices.public')->middleware('throttle:60,1');
+Route::get('/invoice/{token}/pay', [App\Http\Controllers\PublicInvoiceController::class, 'pay'])->name('parent-invoices.pay')->middleware('throttle:20,1');
+Route::get('/invoice/{token}/direct-debit', [App\Http\Controllers\PublicInvoiceController::class, 'directDebit'])->name('parent-invoices.direct-debit')->middleware('throttle:10,1');
+Route::post('/gocardless/parent-webhook/{nursery}', [App\Http\Controllers\PublicInvoiceController::class, 'goCardlessWebhook'])->whereNumber('nursery')->name('parent-invoices.gocardless-webhook');
+Route::post('/square/parent-webhook/{nursery}', [App\Http\Controllers\PublicInvoiceController::class, 'squareWebhook'])->whereNumber('nursery')->name('parent-invoices.square-webhook');
 
 Route::post('/staff/switch/{target}', [App\Http\Controllers\StaffSwitchController::class, 'switch'])
     ->name('staff.switch')
@@ -301,6 +427,14 @@ Route::post('/photos', [App\Http\Controllers\PhotoController::class, 'store'])->
 Route::put('/photos/{photo}', [App\Http\Controllers\PhotoController::class, 'update'])->name('photos.update')->middleware(['auth', 'verified', 'nursery.subscription']);
 Route::delete('/photos/{photo}', [App\Http\Controllers\PhotoController::class, 'destroy'])->name('photos.destroy')->middleware(['auth', 'verified', 'nursery.subscription']);
 Route::get('/photos/{photo}', [App\Http\Controllers\PhotoController::class, 'show'])->name('photos.show')->middleware(['auth', 'verified', 'nursery.subscription']);
+Route::post('/child-absences', [App\Http\Controllers\ChildAbsenceController::class, 'store'])->name('child-absences.store')->middleware(['auth', 'verified', 'nursery.subscription']);
+Route::delete('/child-absences/{absence}', [App\Http\Controllers\ChildAbsenceController::class, 'destroy'])->name('child-absences.destroy')->middleware(['auth', 'verified', 'nursery.subscription']);
+// Section 6: kiosk mode for the door tablet (children of one room, Arrive and Leave only).
+Route::middleware(['auth', 'verified', 'nursery.subscription'])->group(function () {
+    Route::get('/kiosk', [App\Http\Controllers\KioskController::class, 'index'])->name('kiosk.index');
+    Route::get('/kiosk/{room}', [App\Http\Controllers\KioskController::class, 'show'])->name('kiosk.show');
+    Route::get('/kiosk/{room}/status', [App\Http\Controllers\KioskController::class, 'status'])->name('kiosk.status');
+});
 Route::post('/signs', [App\Http\Controllers\SignController::class, 'store'])->name('signs.store')->middleware(['auth', 'verified', 'nursery.subscription']);
 Route::put('/signs/{sign}', [App\Http\Controllers\SignController::class, 'update'])->name('signs.update')->middleware(['auth', 'verified', 'nursery.subscription']);
 Route::delete('/signs/{sign}', [App\Http\Controllers\SignController::class, 'destroy'])->name('signs.destroy')->middleware(['auth', 'verified', 'nursery.subscription']);
@@ -683,4 +817,13 @@ Route::post('/meal-menu/save', [App\Http\Controllers\NurseryMenuController::clas
 Route::delete('/meal-menu/{menu}', [App\Http\Controllers\NurseryMenuController::class, 'destroy'])
     ->name('meal-menus.destroy')
     ->middleware(['auth', 'verified', 'nursery.subscription']);
+Route::middleware(['auth', 'verified', 'nursery.subscription'])->prefix('meal-menu/templates')->name('meal-menus.templates.')->group(function () {
+    Route::get('/create', [App\Http\Controllers\NurseryMenuTemplateController::class, 'create'])->name('create');
+    Route::post('/', [App\Http\Controllers\NurseryMenuTemplateController::class, 'store'])->name('store');
+    Route::get('/{template}/edit', [App\Http\Controllers\NurseryMenuTemplateController::class, 'edit'])->name('edit');
+    Route::put('/{template}', [App\Http\Controllers\NurseryMenuTemplateController::class, 'update'])->name('update');
+    Route::delete('/{template}', [App\Http\Controllers\NurseryMenuTemplateController::class, 'destroy'])->name('destroy');
+    Route::post('/{template}/apply', [App\Http\Controllers\NurseryMenuTemplateController::class, 'apply'])->name('apply');
+    Route::get('/{template}/pdf', [App\Http\Controllers\NurseryMenuTemplateController::class, 'pdf'])->name('pdf');
+});
 Route::get('/activities/{activity}', [App\Http\Controllers\ActivityController::class, 'show'])->name('activities.show')->middleware(['auth', 'verified', 'nursery.subscription']);

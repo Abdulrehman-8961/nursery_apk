@@ -147,13 +147,6 @@ class ChildSignNotificationMail extends Mailable implements ShouldQueue
             return null;
         }
 
-        $normalized = str_replace('\\', '/', ltrim($storedPath, '/\\'));
-        if (Str::startsWith($normalized, 'public/')) {
-            $normalized = substr($normalized, 7);
-        }
-
-        $absolutePath = public_path($normalized);
-
-        return is_file($absolutePath) ? $absolutePath : null;
+        return \App\Support\Uploads::path($storedPath);
     }
 }

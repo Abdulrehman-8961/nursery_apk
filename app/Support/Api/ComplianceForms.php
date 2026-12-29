@@ -104,6 +104,7 @@ class ComplianceForms
             'owner_only' => $definition['owner_only'] ?? false,
             'pdf' => $definition['pdf'] ?? null,
             'extra_pdfs' => $definition['extra_pdfs'] ?? [],
+            'tabs' => $definition['tabs'] ?? false,
             'help' => $resource === 'evacuation-maps' && $record
                 ? 'Edit the current map details and review dates. Add a map to create a new version.'
                 : ($definition['help'] ?? null),
@@ -190,6 +191,9 @@ class ComplianceForms
                         'neglect' => 'Neglect', 'online_safety' => 'Online safety', 'staff_conduct' => 'Staff conduct', 'other' => 'Other',
                     ]],
                     ['key' => 'concern_details', 'label' => 'Details of the concern', 'type' => 'multiline', 'required' => true, 'lines' => 6],
+                    // Body map (JSON string, same as the website). 'hidden' so older app versions skip it and
+                    // send it back unchanged; newer app versions draw it from 'widget' => 'body_map'.
+                    ['key' => 'body_map', 'label' => 'Body map', 'type' => 'hidden', 'widget' => 'body_map'],
                     ['key' => 'immediate_action', 'label' => 'Immediate action taken', 'type' => 'multiline'],
                     ['key' => 'designated_lead', 'label' => 'Designated safeguarding lead', 'type' => 'text'],
                     ['key' => 'external_referral', 'label' => 'External referral', 'type' => 'multiline'],
@@ -197,11 +201,12 @@ class ComplianceForms
                     ['key' => 'follow_up_on', 'label' => 'Follow up on', 'type' => 'date'],
                     $yesNo('confidential', 'Confidential'),
                 ],
-                'defaults' => fn () => ['status' => 'open', 'occurred_at' => now()->format('Y-m-d H:i'), 'confidential' => true],
+                'defaults' => fn () => ['status' => 'open', 'occurred_at' => now()->format('Y-m-d H:i'), 'confidential' => true, 'body_map' => '[]'],
                 'values' => fn (SafeguardingConcern $c) => self::attributes($c, ['child_id', 'concern_type', 'concern_details', 'immediate_action', 'designated_lead', 'external_referral', 'status']) + [
                     'occurred_at' => self::date($c->occurred_at, 'Y-m-d H:i'),
                     'follow_up_on' => self::date($c->follow_up_on),
                     'confidential' => (bool) $c->confidential,
+                    'body_map' => json_encode($c->body_map ?: []),
                 ],
             ],
 
@@ -380,26 +385,33 @@ class ComplianceForms
                 'destroy' => [OutingController::class, 'destroy'],
                 'pdf' => 'outing-card.pdf',
                 'extra_pdfs' => [['key' => 'outing-register.pdf', 'label' => 'Register PDF']],
+                // The website's tabs inside each outing: Details, Register, Cards, Risk, Checklist.
+                'tabs' => true,
                 'fields' => [
+                    ['key' => '_section_details', 'label' => 'Details', 'type' => 'section'],
                     ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'required' => true],
                     ['key' => 'outing_date', 'label' => 'Date', 'type' => 'date', 'required' => true],
                     ['key' => 'departure_time', 'label' => 'Departure time', 'type' => 'time'],
                     ['key' => 'return_time', 'label' => 'Return time', 'type' => 'time'],
                     ['key' => 'location', 'label' => 'Location', 'type' => 'text'],
                     ['key' => 'staff_in_charge_id', 'label' => 'Staff in charge', 'type' => 'staff'],
-                    ['key' => 'risk_assessment_item_id', 'label' => 'Outing risk assessment', 'type' => 'choice', 'options_from' => 'outing_risk_items'],
-                    ['key' => 'phone', 'label' => 'Mobile phone taken', 'type' => 'text'],
+                    ['key' => 'phone', 'label' => 'Contact phone', 'type' => 'text'],
                     ['key' => 'emergency_contact', 'label' => 'Emergency contact', 'type' => 'text'],
                     ['key' => 'status', 'label' => 'Status', 'type' => 'choice', 'required' => true, 'options' => ['planned' => 'Planned', 'in_progress' => 'In progress', 'completed' => 'Completed', 'cancelled' => 'Cancelled']],
+                    ['key' => '_section_register', 'label' => 'Register', 'type' => 'section'],
                     ['key' => 'children', 'label' => 'Children going', 'type' => 'children'],
-                    ['key' => 'notes', 'label' => 'Notes', 'type' => 'multiline'],
-                    ['key' => 'checklist', 'label' => 'Checklist', 'type' => 'group', 'fields' => collect(OutingController::CHECKLIST)
-                        ->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'type' => 'bool'])->values()->all()],
-                    ['key' => 'card_details', 'label' => 'Outing card', 'type' => 'group', 'fields' => collect([
+                    ['key' => '_section_cards', 'label' => 'Cards', 'type' => 'section'],
+                    ['key' => 'card_details', 'label' => 'Outing card', 'type' => 'group', 'inline' => true, 'fields' => collect([
                         'group_leader' => 'Group leader / meeting point', 'transport' => 'Transport arrangements',
                         'route' => 'Route and headcount points', 'first_aid' => 'First-aid arrangements',
                         'supplies' => 'Food, water and supplies', 'special_instructions' => 'Special instructions',
                     ])->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'type' => 'multiline'])->values()->all()],
+                    ['key' => '_section_risk', 'label' => 'Risk', 'type' => 'section'],
+                    ['key' => 'risk_assessment_item_id', 'label' => 'Linked risk assessment', 'type' => 'choice', 'options_from' => 'outing_risk_items'],
+                    ['key' => '_section_checklist', 'label' => 'Checklist', 'type' => 'section'],
+                    ['key' => 'checklist', 'label' => 'Checklist', 'type' => 'group', 'inline' => true, 'fields' => collect(OutingController::CHECKLIST)
+                        ->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'type' => 'bool'])->values()->all()],
+                    ['key' => 'notes', 'label' => 'Notes', 'type' => 'multiline'],
                 ],
                 'defaults' => fn () => ['status' => 'planned', 'outing_date' => now()->toDateString(), 'children' => []],
                 'values' => fn (Outing $o) => self::attributes($o, ['title', 'location', 'staff_in_charge_id', 'risk_assessment_item_id', 'phone', 'emergency_contact', 'status', 'notes']) + [

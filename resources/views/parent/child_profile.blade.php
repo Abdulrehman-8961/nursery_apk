@@ -18,8 +18,8 @@
 </head>
 <body>
 @php
-    $photoUrl = $child->photo_path ? asset('public/' . $child->photo_path) : null;
-    $collectionPhotoUrl = $child->collection_photo_path ? asset('public/' . $child->collection_photo_path) : null;
+    $photoUrl = $child->photoUrl();
+    $collectionPhotoUrl = $child->collection_photo_path ? \App\Support\Uploads::url($child->collection_photo_path) : null;
     $selectedCollectionWeekdays = collect(old('collection_weekdays', $child->collection_weekdays ?? []));
     $doctorRows = collect(old('doctors', $child->doctors->toArray() ?? []));
     if ($doctorRows->isEmpty()) {
@@ -27,7 +27,7 @@
     }
     $primaryRequired = $child->requiredItems->firstWhere('is_primary', true);
     $otherRequiredItems = $child->requiredItems->where('is_primary', false)->values();
-    $attachmentUrl = fn (?string $path) => $path ? asset('public/' . $path) : null;
+    $attachmentUrl = fn (?string $path) => $path ? \App\Support\Uploads::url($path) : null;
 @endphp
 
 <main class="parent-form-shell">
@@ -36,10 +36,15 @@
             <div>
                 <span class="hero-tag">Parent form</span>
                 <h1 class="display-6 fw-bold mb-2">Child enrolment form</h1>
-                <p class="text-muted mb-0">{{ $nursery->name ?? 'Nursery' }} has asked you to review and complete this child profile.</p>
+                @if ($child->isPendingRegistration())
+                    <p class="text-muted mb-2">Please complete {{ $child->name }}'s details for {{ $nursery->name ?? 'the nursery' }}. Fill in as much as you can and press Submit; you can come back with the same link to change anything.</p>
+                    <span class="badge rounded-pill text-bg-warning">Registration waiting for the nursery's approval</span>
+                @else
+                    <p class="text-muted mb-0">{{ $nursery->name ?? 'Nursery' }} has asked you to review and complete this child profile.</p>
+                @endif
             </div>
             @if ($child->parent_form_submitted_at)
-                <div class="text-md-end small text-muted">Last submitted<br><strong>{{ $child->parent_form_submitted_at->format('d M Y, g:i A') }}</strong></div>
+                <div class="text-md-end small text-muted">Last submitted<br><strong>{{ $child->parent_form_submitted_at->format('d/m/Y g:i A') }}</strong></div>
             @endif
         </div>
     </div>
@@ -72,8 +77,8 @@
                     @error('name')<span class="invalid-feedback">{{ $message }}</span>@enderror
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Date of birth</label>
-                    <input type="date" name="date_of_birth" id="date_of_birth" class="form-control @error('date_of_birth') is-invalid @enderror" value="{{ old('date_of_birth', optional($child->date_of_birth)->format('Y-m-d')) }}">
+                    <label class="form-label" for="date_of_birth">Date of birth *</label>
+                    <input type="date" name="date_of_birth" id="date_of_birth" required max="{{ now()->toDateString() }}" class="form-control @error('date_of_birth') is-invalid @enderror" value="{{ old('date_of_birth', optional($child->date_of_birth)->format('Y-m-d')) }}">
                     @error('date_of_birth')<span class="invalid-feedback">{{ $message }}</span>@enderror
                 </div>
                 <div class="col-md-6">

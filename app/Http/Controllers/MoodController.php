@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Mood;
 use App\Models\Room;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class MoodController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -172,7 +176,7 @@ class MoodController extends Controller
         $duration = (int) ($validated['mood_duration_hours'] ?? 0) * 60 + (int) ($validated['mood_duration_minutes'] ?? 0);
 
         $imagePaths = $mood->image_paths ?? [];
-        $removeImages = $request->input('remove_mood_images', []);
+        $removeImages = $this->removableUploads($imagePaths, $request->input('remove_mood_images', []));
         if (!empty($removeImages)) {
             $imagePaths = array_values(array_filter($imagePaths, function ($path) use ($removeImages) {
                 return !in_array($path, $removeImages, true);
@@ -270,21 +274,7 @@ class MoodController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('mood_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 
     private function resolveNursery($user)

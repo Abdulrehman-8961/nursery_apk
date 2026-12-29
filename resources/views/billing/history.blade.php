@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Billing History')
+@section('page_heading', 'Payment history')
 
 @section('content')
 @php
@@ -13,13 +13,16 @@
 <div class="container">
     <div class="page-hero">
         <div>
-            <span class="hero-tag">Billing</span>
-            <h1 class="display-6 fw-bold mb-2">Transactions history</h1>
-            <p class="text-muted mb-0">Review payments and invoices for {{ $nursery->name }}.</p>
+            <span class="hero-tag">My subscription</span>
+            <h1 class="display-6 fw-bold mb-2">Payment history</h1>
+            <p class="text-muted mb-0">Payments for {{ $nursery->name }}'s NurseryFlow subscription.</p>
         </div>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-primary btn-lg" href="{{ route('billing.subscribe') }}">Back to billing</a>
-        </div>
+    </div>
+
+    {{-- Outside the hidden page hero, so the buttons show. --}}
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+        <a class="btn btn-outline-primary" href="{{ route('billing.subscribe') }}">Back to my subscription</a>
+        <a class="btn btn-outline-primary" href="{{ route('finance.invoices') }}">Invoices</a>
     </div>
 
     <div class="section-card">
@@ -64,7 +67,7 @@
                                     ?: $payment->payment_intent_id;
                             @endphp
                             <tr>
-                                <td>{{ $paidAt ? $paidAt->format('M d, Y') : '-' }}</td>
+                                <td>{{ $paidAt ? $paidAt->format('d/m/Y') : '-' }}</td>
                                 <td>{{ $formatAmount($payment) }}</td>
                                 <td>
                                     <span class="status-pill">{{ ucfirst($payment->status ?? 'succeeded') }}</span>

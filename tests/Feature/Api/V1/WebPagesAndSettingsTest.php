@@ -22,9 +22,8 @@ class WebPagesAndSettingsTest extends TestCase
     public function test_every_ofsted_page_loads_with_rows_and_app_links()
     {
         foreach ([
-            'ofsted-policies', 'ofsted-fire-drills', 'ofsted-fire-plan', 'inspection-readiness-dashboard', 'missing-documents',
-            'expiring-certificates', 'evidence-folder', 'ofsted-parent-feedback', 'policy-review-dates', 'action-list',
-            'checklist', 'safer-sleep-checklist', 'outing-risk-assessments',
+            'ofsted-policies', 'ofsted-fire-drills', 'ofsted-fire-plan', 'inspection-readiness-dashboard', 'ofsted-todo',
+            'evidence-folder', 'ofsted-parent-feedback', 'checklist', 'safer-sleep-checklist',
         ] as $page) {
             $data = $this->getJson("/api/v1/web-pages/{$page}")->assertOk()->json('data');
             $this->assertNotEmpty($data['title'], $page);
@@ -35,10 +34,27 @@ class WebPagesAndSettingsTest extends TestCase
         $rows = collect($this->getJson('/api/v1/web-pages/ofsted-fire-drills')->json('data.rows'));
         $this->assertSame(['type' => 'compliance', 'target' => 'fire-drills', 'id' => null], $rows->first()['link']);
 
-        $this->getJson('/api/v1/web-pages/nope')->assertNotFound();
+        // The old overview and Ofsted pages are gone.
+        foreach (['nope', 'children-overview', 'stock-overview', 'missing-documents', 'action-list', 'outing-register', 'ofsted-ready-overview'] as $gone) {
+            $this->getJson("/api/v1/web-pages/{$gone}")->assertNotFound();
+        }
     }
 
-    public function test_outing_pages_list_outings_with_pdfs_and_checklist_progress()
+    public function test_to_do_for_ofsted_lists_open_items_with_filters()
+    {
+        $data = $this->getJson('/api/v1/web-pages/ofsted-todo')->assertOk()->json('data');
+        $this->assertSame('To-do for Ofsted', $data['title']);
+        $this->assertSame(['all', 'documents', 'certificates', 'policies', 'other'], array_column($data['filters'], 'key'));
+        foreach ($data['rows'] as $row) {
+            $this->assertContains($row['group'], ['documents', 'certificates', 'policies', 'other']);
+        }
+
+        foreach (['safeguarding', 'health-safety', 'finance-funding-codes'] as $page) {
+            $this->assertNotEmpty($this->getJson("/api/v1/web-pages/{$page}")->assertOk()->json('data.title'), $page);
+        }
+    }
+
+    public function test_outings_list_opens_each_outing_with_pdfs()
     {
         $outing = Outing::forceCreate([
             'nursery_id' => $this->nursery->id, 'title' => 'Library visit', 'outing_date' => '2026-10-20', 'status' => 'planned',
@@ -46,23 +62,46 @@ class WebPagesAndSettingsTest extends TestCase
         ]);
         $outing->children()->attach($this->child->id);
 
-        $this->getJson('/api/v1/web-pages/outing-register')
+        $this->getJson('/api/v1/web-pages/outings')
             ->assertOk()
+            ->assertJsonPath('data.title', 'Outings')
             ->assertJsonPath('data.rows.0.item', 'Library visit')
-            ->assertJsonPath('data.rows.0.status', '1 child')
-            ->assertJsonPath('data.rows.0.pdf.key', 'outing-register.pdf');
+            ->assertJsonPath('data.rows.0.status', 'Planned')
+            ->assertJsonPath('data.rows.0.action', 'Open')
+            ->assertJsonPath('data.rows.0.link', ['type' => 'compliance', 'target' => 'outings', 'id' => $outing->id])
+            ->assertJsonPath('data.rows.0.pdfs.0.key', 'outing-register.pdf')
+            ->assertJsonPath('data.rows.0.pdfs.1.key', 'outing-card.pdf')
+            ->assertJsonPath('data.rows.0.delete.resource', 'outings');
+        $detail = $this->getJson('/api/v1/web-pages/outings')->json('data.rows.0.detail');
+        $this->assertStringContainsString('Children: 1', $detail);
+        $this->assertStringContainsString('Checklist: 1/7', $detail);
+    }
 
-        $this->getJson('/api/v1/web-pages/outing-checklist')->assertOk()->assertJsonPath('data.rows.0.status', '1 / 7 checks');
-        $this->getJson('/api/v1/web-pages/outing-cards')->assertOk()->assertJsonPath('data.rows.0.pdf.key', 'outing-card.pdf');
+    public function test_app_search_finds_children()
+    {
+        $this->getJson('/api/v1/search?q=' . urlencode(substr($this->child->name, 0, 4)))
+            ->assertOk()
+            ->assertJsonPath('data.groups.0.key', 'children')
+            ->assertJsonPath('data.groups.0.items.0.kind', 'child');
     }
 
     public function test_customize_home_saves_per_room_and_copies()
     {
-        $this->getJson('/api/v1/settings/home-actions')->assertOk()->assertJsonPath('data.rooms.0.id', $this->room->id);
+        // "All rooms" (id 0) comes first, then each room.
+        $this->getJson('/api/v1/settings/home-actions')->assertOk()
+            ->assertJsonPath('data.rooms.0.id', 0)
+            ->assertJsonPath('data.rooms.0.name', 'All rooms')
+            ->assertJsonPath('data.rooms.1.id', $this->room->id);
 
         $this->putJson('/api/v1/settings/home-actions', ['room_id' => $this->room->id, 'enabled' => ['sign', 'bottle']])
             ->assertOk()
-            ->assertJsonPath('data.rooms.0.enabled', ['sign', 'bottle']);
+            ->assertJsonPath('data.rooms.1.enabled', ['sign', 'bottle']);
+
+        // Switching everything off is kept, not treated as "show all".
+        $this->putJson('/api/v1/settings/home-actions', ['room_id' => 0, 'enabled' => []])
+            ->assertOk()
+            ->assertJsonPath('data.rooms.0.enabled', [])
+            ->assertJsonPath('data.rooms.1.enabled', ['sign', 'bottle']);
     }
 
     public function test_customize_labels_plain_and_message_kinds()

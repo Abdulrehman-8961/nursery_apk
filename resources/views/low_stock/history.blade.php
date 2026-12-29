@@ -1,21 +1,18 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Low Stock History')
+@section('page_heading', 'Order history')
 
 @section('content')
 <div class="row g-3">
-    <div class="col-12 col-lg-3">
-        @include('partials.settings_sidebar')
-    </div>
-    <div class="col-12 col-lg-9">
+    <div class="col-12">
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title mb-0">Low Stock History</h2>
+                    <h2 class="section-title mb-0">Order history</h2>
                     <div class="text-muted small">Previously sent lists (you can resend any time).</div>
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="{{ route('low-stock.index') }}" class="btn btn-outline-secondary btn-sm">Back to Draft</a>
+                    <a href="{{ route('low-stock.index') }}" class="btn btn-outline-secondary btn-sm">Back to stock</a>
                 </div>
             </div>
 
@@ -33,7 +30,7 @@
                         @forelse ($sentLists as $list)
                             <tr>
                                 <td>
-                                    <div class="fw-semibold">{{ optional($list->sent_at)->format('M d, Y') }}</div>
+                                    <div class="fw-semibold">{{ optional($list->sent_at)->format('d/m/Y') }}</div>
                                     <div class="text-muted small">{{ optional($list->sent_at)->format('g:i A') }}</div>
                                 </td>
                                 <td>

@@ -231,7 +231,7 @@ class SleepController extends Controller
                 $resolvedEndAt = $startAt->copy();
             }
 
-            $duration = $startAt ? max(0, $startAt->diffInMinutes($resolvedEndAt, false)) : (int) ($sleep->duration_minutes ?? 0);
+            $duration = $startAt ? max(0, (int) $startAt->diffInMinutes($resolvedEndAt, false)) : (int) ($sleep->duration_minutes ?? 0);
             $childIdsForLog = $sleep->children->pluck('id')->map(fn ($id) => (int) $id)->all();
 
             $sleep->update([
@@ -449,7 +449,7 @@ class SleepController extends Controller
     private function resolveDurationMinutesFromRequest(array $validated, ?Carbon $startAt, ?Carbon $endAt): int
     {
         if ($startAt && $endAt) {
-            return max(0, $startAt->diffInMinutes($endAt, false));
+            return max(0, (int) $startAt->diffInMinutes($endAt, false));
         }
 
         $manualDuration = (int) ($validated['sleep_duration_hours'] ?? 0) * 60 + (int) ($validated['sleep_duration_minutes'] ?? 0);

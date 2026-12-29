@@ -127,9 +127,14 @@ class SignController extends Controller
         //     );
         // }
 
+        // Section 5: "Moishi signed in at 1:44 PM" for the Undo message.
+        $names = Child::query()->whereIn('id', $childIds)->orderBy('name')->pluck('name')->implode(', ');
+        $at = $sign->signed_at ?? now($nursery->timezone ?: config('app.timezone'));
+
         return response()->json([
             'id' => $sign->id,
             'message' => 'Sign entry saved.',
+            'summary' => \App\Support\FeedText::signTitle($names, $sign->sign_type) . ' at ' . $at->format('g:i A'),
         ]);
     }
 

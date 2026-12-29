@@ -81,8 +81,8 @@
                 <thead><tr><th>Title</th><th>Week starting</th><th>Updated</th><th class="text-end">Actions</th></tr></thead>
                 <tbody>@foreach($plans as $savedPlan)<tr>
                     <td class="fw-semibold">{{ $savedPlan->title }}</td>
-                    <td>{{ optional($savedPlan->week_start)->format('d M Y') ?: 'Reusable template' }}</td>
-                    <td>{{ $savedPlan->updated_at->format('d M Y') }}</td>
+                    <td>{{ optional($savedPlan->week_start)->format('d/m/Y') ?: 'Reusable template' }}</td>
+                    <td>{{ $savedPlan->updated_at->format('d/m/Y') }}</td>
                     <td class="text-end"><div class="d-flex justify-content-end flex-wrap gap-2">
                         <a class="btn btn-outline-primary btn-sm" href="{{ route('children.menu-plans.edit', $savedPlan) }}">Edit</a>
                         <a class="btn btn-outline-secondary btn-sm" href="{{ route('children.menu-plans.download', $savedPlan) }}">Print PDF</a>

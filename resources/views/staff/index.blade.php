@@ -11,22 +11,19 @@
             <h1 class="display-6 fw-bold mb-2">Staff members</h1>
             <p class="text-muted mb-0">Invite staff and manage room assignments.</p>
         </div>
-        @if ($canManageStaff)
-            <div class="d-flex gap-2">
-                <a class="btn btn-outline-primary btn-lg" href="{{ route('staff.create') }}">Add in office</a>
-                <button class="btn btn-primary btn-lg" type="button" data-bs-toggle="modal" data-bs-target="#inviteStaffModal">Invite staff</button>
-            </div>
-        @endif
     </div>
 
     @if (session('status'))
         <div class="alert alert-success">{{ session('status') }}</div>
     @endif
-    <div class="row">
-        <div class="col-12">
-            <div class="text-right mb-3" style="text-align: right"><a class="btn btn-outline-primary" href="{{ route('staff.create') }}">Direct entry</a></div>
+    @if ($canManageStaff)
+        {{-- Visible page buttons (the page hero is hidden site-wide). --}}
+        <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+            <a class="btn btn-outline-secondary" href="{{ route('staff.blank-form') }}"><i class="fa-solid fa-print me-1"></i> Print blank form</a>
+            <a class="btn btn-outline-primary" href="{{ route('staff.create') }}">Add in office</a>
+            <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#inviteStaffModal">Invite staff</button>
         </div>
-    </div>
+    @endif
     <div class="section-card">
         <div class="section-header">
             <div>
@@ -67,8 +64,8 @@
                                         {{ $member->rooms->pluck('name')->join(', ') }}
                                     @endif
                                 </td>
-                                <td>{{ optional($member->dbs_expiry_date)->format('M d, Y') ?? '—' }}</td>
-                                <td>{{ optional($member->training_certificate_expiry_date)->format('M d, Y') ?? '—' }}</td>
+                                <td>{{ optional($member->dbs_expiry_date)->format('d/m/Y') ?? '—' }}</td>
+                                <td>{{ optional($member->training_certificate_expiry_date)->format('d/m/Y') ?? '—' }}</td>
                                 @if ($canManageStaff)
                                     <td>
                                         <a class="btn btn-outline-primary btn-sm" href="{{ route('staff.edit', $member) }}">Edit</a>
@@ -79,7 +76,7 @@
                                         <form method="POST" action="{{ route('staff.delete', $member) }}" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this staff member? This may also remove linked records.');">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger btn-sm border-danger">Delete</button>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm border-danger">Delete staff</button>
                                         </form>
                                     </td>
                                 @endif
@@ -128,12 +125,12 @@
                                             })->filter()->join(', ') }}
                                         @endif
                                     </td>
-                                    <td>{{ $invite->created_at->format('M d, Y') }}</td>
+                                    <td>{{ $invite->created_at->format('d/m/Y') }}</td>
                                     <td>
-                                        <form method="POST" action="{{ route('staff.invitation.delete', $invite) }}" class="d-inline" onsubmit="return confirm('Delete this pending invitation?');">
+                                        <form method="POST" action="{{ route('staff.invitation.delete', $invite) }}" class="d-inline" onsubmit="return confirm('Cancel this invitation?');">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger btn-sm border-danger">Delete</button>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm border-danger">Cancel invitation</button>
                                         </form>
                                     </td>
                                 </tr>

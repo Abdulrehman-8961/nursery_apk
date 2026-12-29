@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Customize Risk Assessment')
+@section('page_heading', 'Customise Risk Assessment')
 
 @section('content')
 <div class="row g-3">
@@ -12,7 +12,7 @@
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title mb-0">Customize Risk Assessment</h2>
+                    <h2 class="section-title mb-0">Customise Risk Assessment</h2>
                     <div class="text-muted small">Add the checklist items (e.g. “Fire Exit Clear”, “Room Temperature”).</div>
                 </div>
                 <div class="d-flex gap-2">

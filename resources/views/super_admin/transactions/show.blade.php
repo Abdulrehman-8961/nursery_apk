@@ -26,7 +26,7 @@
                         </div>
                         <div class="col-6">
                             <div class="text-muted small">Paid At</div>
-                            <div class="fw-semibold">{{ $payment->paid_at?->format('M d, Y g:i A') ?? '-' }}</div>
+                            <div class="fw-semibold">{{ $payment->paid_at?->format('d/m/Y g:i A') ?? '-' }}</div>
                         </div>
                         <div class="col-6">
                             <div class="text-muted small">Amount</div>

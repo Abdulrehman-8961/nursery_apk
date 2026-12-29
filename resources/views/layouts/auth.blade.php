@@ -36,7 +36,7 @@
                             <div class="auth-mark">{{ $brandInitial }}</div>
                             <div class="auth-brand-text">
                                 <strong>{{ $appName }}</strong>
-                                <span>Care Platform</span>
+                                <span>{{ __('Care Platform') }}</span>
                             </div>
                         </div>
                         <div class="auth-heading">

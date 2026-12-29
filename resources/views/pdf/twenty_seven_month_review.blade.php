@@ -6,12 +6,12 @@
 <div class="notice">This progress review is normally completed at around 27 months and no later than 35 months, together with the child's parent or carer.</div>
 @php
     $photo = $review->photo_path ?: $review->child->photo_path;
-    $photoFile = $photo ? public_path($photo) : null;
+    $photoFile = $photo ? \App\Support\Uploads::path($photo) : null;
     $photoExtension = $photoFile ? strtolower(pathinfo($photoFile, PATHINFO_EXTENSION)) : null;
 @endphp
 <table class="profile"><tr>
-<td><span class="label">Child</span><strong>{{ $review->child->name }}</strong><br><br><span class="label">Date of birth</span>{{ optional($review->child->date_of_birth)->format('d M Y') ?: 'Not recorded' }}<br><br><span class="label">Age at review</span>{{ $review->child->date_of_birth ? (int)$review->child->date_of_birth->diffInMonths($review->review_date).' months' : 'Unknown' }}</td>
-<td><span class="label">Review date</span>{{ $review->review_date->format('d M Y') }}<br><br><span class="label">Key person / childminder</span>{{ $review->keyPerson?->name ?? 'Not assigned' }}<br><br><span class="label">Parent/carer contributor</span>{{ data_get($review->review_data,'metadata.parent_carer_name') ?: 'Not recorded' }}</td>
+<td><span class="label">Child</span><strong>{{ $review->child->name }}</strong><br><br><span class="label">Date of birth</span>{{ optional($review->child->date_of_birth)->format('d/m/Y') ?: 'Not recorded' }}<br><br><span class="label">Age at review</span>{{ $review->child->date_of_birth ? (int)$review->child->date_of_birth->diffInMonths($review->review_date).' months' : 'Unknown' }}</td>
+<td><span class="label">Review date</span>{{ $review->review_date->format('d/m/Y') }}<br><br><span class="label">Key person / childminder</span>{{ $review->keyPerson?->name ?? 'Not assigned' }}<br><br><span class="label">Parent/carer contributor</span>{{ data_get($review->review_data,'metadata.parent_carer_name') ?: 'Not recorded' }}</td>
 <td style="width:105px;text-align:center">@if($photoFile && is_file($photoFile) && in_array($photoExtension,['jpg','jpeg','png','webp']))<img class="photo" src="{{ $photoFile }}" alt="Child photo">@else<div style="padding:35px 4px;background:#f8faf9;border:1px dashed #c9d5cf">My portrait at two</div>@endif</td>
 </tr></table>
 @foreach($twentySevenSections as $sectionKey => $section)
@@ -19,6 +19,6 @@
 @endforeach
 <h2 style="margin:12px 0 6px">7. Agreed Actions</h2><table class="actions"><tr><th>Setting</th><th>Parent / Carer</th></tr><tr><td>{!! nl2br(e(data_get($review->review_data,'metadata.setting_actions') ?: '—')) !!}</td><td>{!! nl2br(e(data_get($review->review_data,'metadata.parent_actions') ?: '—')) !!}</td></tr></table>
 @if($review->parent_comments)<div class="section" style="margin-top:10px"><div class="section-head"><h2>Parent/carer comments</h2></div><div class="section-body">{!! nl2br(e($review->parent_comments)) !!}</div></div>@endif
-<div class="signoff"><strong>Practitioner:</strong> {{ $review->reviewer?->name ?? '—' }} &nbsp; | &nbsp; <strong>Review date:</strong> {{ $review->review_date->format('d M Y') }} &nbsp; | &nbsp; <strong>Provided to parent:</strong> {{ optional($review->provided_to_parent_on)->format('d M Y') ?: '—' }} &nbsp; | &nbsp; <strong>Status:</strong> {{ ucfirst(str_replace('_',' ',$review->status)) }}</div>
-<div class="footer">Generated {{ now()->format('d M Y H:i') }} · This document should be stored and shared in line with the nursery's safeguarding and data-protection procedures.</div>
+<div class="signoff"><strong>Practitioner:</strong> {{ $review->reviewer?->name ?? '—' }} &nbsp; | &nbsp; <strong>Review date:</strong> {{ $review->review_date->format('d/m/Y') }} &nbsp; | &nbsp; <strong>Provided to parent:</strong> {{ optional($review->provided_to_parent_on)->format('d/m/Y') ?: '—' }} &nbsp; | &nbsp; <strong>Status:</strong> {{ ucfirst(str_replace('_',' ',$review->status)) }}</div>
+<div class="footer">Generated {{ now()->format('d/m/Y H:i') }} · This document should be stored and shared in line with the nursery's safeguarding and data-protection procedures.</div>
 </body></html>

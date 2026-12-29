@@ -55,7 +55,7 @@
                 <h2 class="section-title">Reminder checks</h2>
                 <p class="section-subtitle mb-0">Open the child booking tab to update funding code and booking period details.</p>
             </div>
-            <a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.index') }}">Overview</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.termly-tracking') }}">Termly Tracking</a>
         </div>
 
         @if ($rows->isEmpty())

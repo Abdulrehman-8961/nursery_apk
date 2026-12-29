@@ -36,6 +36,7 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\KeepParentsInFamilyArea::class,
         ],
 
         'api' => [
@@ -61,6 +62,8 @@ class Kernel extends HttpKernel
         'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,
         'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
         'signed' => \App\Http\Middleware\ValidateSignature::class,
+        'signup.limit' => \App\Http\Middleware\LimitSignups::class,
+        'bot.check' => \App\Http\Middleware\BotCheck::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'nursery.subscription' => \App\Http\Middleware\EnsureNurserySubscription::class,
@@ -68,5 +71,6 @@ class Kernel extends HttpKernel
         'api.json' => \App\Http\Middleware\Api\ForceJsonResponse::class,
         'api.access' => \App\Http\Middleware\Api\EnsureMobileAccess::class,
         'api.role' => \App\Http\Middleware\Api\EnsureRole::class,
+        'family.parent' => \App\Http\Middleware\EnsureParent::class,
     ];
 }

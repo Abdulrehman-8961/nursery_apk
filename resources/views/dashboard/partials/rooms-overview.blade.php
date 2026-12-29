@@ -1,8 +1,8 @@
                     <section class="nf-card nf-rooms-card" data-dashboard-part="rooms-overview">
                         <div class="nf-card-header nf-side-header">
                             <div>
-                                <h2 class="nf-card-title">Rooms Overview</h2>
-                                <div class="nf-card-subtitle">Attendance and staffing by room</div>
+                                <h2 class="nf-card-title">{{ __('Rooms Overview') }}</h2>
+                                <div class="nf-card-subtitle">{{ __('Attendance and staffing by room') }}</div>
                             </div>
                             <span class="nf-badge" data-dashboard-room-count>{{ $visibleRoomStats->count() }} rooms</span>
                         </div>
@@ -21,13 +21,13 @@
                                     <span class="nf-room-status is-{{ $room['ratio_tone'] }}">{{ $room['ratio_status'] }}</span>
                                     <i class="fa-solid fa-chevron-right nf-room-arrow" aria-hidden="true"></i>
                                     <span class="nf-room-metrics">
-                                        <span><strong>{{ $room['present'] }}</strong>/<strong>{{ $room['registered'] }}</strong> present</span>
-                                        <span><strong>{{ $room['staff'] }}</strong> staff</span>
-                                        <span>Ratio <strong>{{ $room['ratio_label'] }}</strong></span>
+                                        <span><strong>{{ $room['present'] }}</strong>/<strong>{{ $room['registered'] }}</strong> {{ __('present') }}</span>
+                                        <span><strong>{{ $room['staff'] }}</strong> {{ __('staff') }}</span>
+                                        <span>{{ __('Ratio') }} <strong>{{ $room['ratio_label'] }}</strong></span>
                                     </span>
                                 </a>
                             @empty
-                                <div class="nf-empty-state">No rooms available.</div>
+                                <div class="nf-empty-state">{{ __('No rooms available.') }}</div>
                             @endforelse
                         </div>
                     </section>

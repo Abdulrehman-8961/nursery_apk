@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Daily Schedule - {{ $date }}</title>
+    <title>Daily Schedule - {{ \Carbon\Carbon::parse($date)->format('d/m/Y') }}</title>
     <style>
         body { font-family: DejaVu Sans, sans-serif; font-size: 12px; color: #111827; }
         h1 { font-size: 22px; margin: 0 0 4px; }
@@ -15,7 +15,7 @@
 <body>
     <div class="muted">Nursery</div>
     <h1>Daily Schedule</h1>
-    <div class="muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D, d M Y') }}</div>
+    <div class="muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D d/m/Y') }}</div>
 
     <table>
         <thead>

@@ -30,6 +30,7 @@ class StaffActionLogService
             'note',
             'extra_note',
             'type',
+            'food_item',
             'menu_type',
             'reaction',
             'quantity',

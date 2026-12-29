@@ -2,14 +2,14 @@
 @section('page_heading','Fire Drill Record')
 @section('content')
 <div class="container">
-    <div class="page-hero"><div><span class="hero-tag">Fire Safety / Historical Record</span><h1 class="display-6 fw-bold mb-2">Fire drill — {{ $drill->drill_date->format('d M Y') }}</h1><p class="text-muted mb-0">Saved record, safety checks and action follow-up.</p></div><div class="d-flex gap-2"><a class="btn btn-primary" href="{{ route('fire-safety.drills.download-one',$drill) }}">Print / PDF</a><a class="btn btn-outline-primary" href="{{ route('fire-safety.drills.edit',$drill) }}">Edit</a></div></div>
+    <div class="page-hero"><div><span class="hero-tag">Fire Safety / Historical Record</span><h1 class="display-6 fw-bold mb-2">Fire drill — {{ $drill->drill_date->format('d/m/Y') }}</h1><p class="text-muted mb-0">Saved record, safety checks and action follow-up.</p></div><div class="d-flex gap-2"><a class="btn btn-primary" href="{{ route('fire-safety.drills.download-one',$drill) }}">Print / PDF</a><a class="btn btn-outline-primary" href="{{ route('fire-safety.drills.edit',$drill) }}">Edit</a></div></div>
     @include('fire_safety._nav')
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 
     <div class="section-card mb-3">
         <div class="row g-3">
             @foreach([
-                'Date' => $drill->drill_date->format('d M Y'),
+                'Date' => $drill->drill_date->format('d/m/Y'),
                 'Time' => $drill->drill_time ? substr($drill->drill_time,0,5) : '—',
                 'Children present' => $drill->child_count,
                 'Staff present' => $drill->staff_count,
@@ -38,7 +38,7 @@
     <div class="section-card mb-3"><h2 class="section-title">Action and comments</h2><div class="row g-3"><div class="col-md-6"><div class="text-muted small">Action needed</div><div class="border rounded p-3 mt-1" style="white-space:pre-wrap">{{ $drill->action_needed ?: '—' }}</div></div><div class="col-md-6"><div class="text-muted small">Comments</div><div class="border rounded p-3 mt-1" style="white-space:pre-wrap">{{ $drill->comments ?: ($drill->details ?: '—') }}</div></div></div></div>
 
     @if($drill->action_status !== 'not_required')
-        <div class="alert {{ $drill->action_status === 'open' ? 'alert-warning' : 'alert-success' }}"><strong>Follow-up {{ $drill->action_status }}</strong> · Due {{ $drill->action_due_on?->format('d M Y') ?: 'not set' }}@if($drill->action_completed_at) · Resolved {{ $drill->action_completed_at->format('d M Y H:i') }} by {{ $drill->actionCompleter?->name ?? 'staff' }}@endif</div>
+        <div class="alert {{ $drill->action_status === 'open' ? 'alert-warning' : 'alert-success' }}"><strong>Follow-up {{ $drill->action_status }}</strong> · Due {{ $drill->action_due_on?->format('d/m/Y') ?: 'not set' }}@if($drill->action_completed_at) · Resolved {{ $drill->action_completed_at->format('d/m/Y H:i') }} by {{ $drill->actionCompleter?->name ?? 'staff' }}@endif</div>
     @endif
 
     <div class="d-flex flex-wrap gap-2">

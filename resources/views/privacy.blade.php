@@ -28,7 +28,7 @@
 
     <script type="application/ld+json">
   {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "NurseryFlow",
     "applicationCategory": "BusinessApplication",
@@ -811,6 +811,48 @@
                             the responsible organisation nursery or parent.</p>
                         <p>Nurseries using our platform are responsible for obtaining parental consent where required.
                         </p>
+                    </div>
+                    <div class="mb-2" id="mobile-app">
+                        <h2>9a. Our Mobile App</h2>
+                        <p class="mb-1">This policy also covers the Nursery Flow mobile app for Android (listed on Google
+                            Play as "Previtia", package com.previtia.app). The app is for nursery owners and staff, who
+                            sign in with their Nursery Flow account. It shows and saves the same records as our website.</p>
+                        <h3>Information the app handles</h3>
+                        <ul style="list-style: none; padding: 0px 20px;">
+                            <li>- Staff and owner account details: name, email address, profile photo</li>
+                            <li>- Children's details entered by the nursery: name, date of birth, gender, languages,
+                                photos</li>
+                            <li>- Parent, emergency contact and collection details: names, phone numbers, email
+                                addresses, home addresses, relationships</li>
+                            <li>- Health information entered by the nursery: allergies, medical conditions,
+                                medication, dietary needs, doctor details, medicine and incident records</li>
+                            <li>- Daily care records: attendance (sign in and sign out), sleep, nappies, meals,
+                                activities, observations and notes</li>
+                            <li>- Photos and files that staff take or upload</li>
+                        </ul>
+                        <h3>Camera and files</h3>
+                        <p>The app uses the camera and photo library only when a staff member chooses to add a photo or
+                            file to a record.</p>
+                        <h3>Where it is stored</h3>
+                        <p>Records are stored on Nursery Flow's own servers, not on the phone. The phone keeps only the
+                            login token, in the device's encrypted secure storage, plus a temporary cache of images and
+                            any reports the user downloads. All data is sent over an encrypted (HTTPS) connection.</p>
+                        <h3>Messages to parents</h3>
+                        <p>When a child is signed out, the parent can receive a summary by email and, if the nursery has
+                            turned it on, by text message. Phone numbers, email addresses and message content are passed
+                            to our email and SMS service providers only to deliver these messages.</p>
+                        <h3>What the app does not do</h3>
+                        <p>The app does not show adverts, does not use advertising or analytics tracking, does not
+                            collect your location, and does not sell or share data with third parties for their own
+                            use.</p>
+                        <h3>Deleting your account and data</h3>
+                        <p class="mb-1">To delete your Nursery Flow account and the data linked to it, email
+                            <a href="mailto:info@nurseryflow.org?subject=Account%20deletion%20request" class="text-primary">info@nurseryflow.org</a>
+                            with the subject "Account deletion request", from the email address of the account. We will
+                            confirm and complete the request within one month.</p>
+                        <p>Children's and parents' records belong to the nursery. Parents who want these records
+                            deleted should ask their nursery, or contact us at the same address. Some records may be
+                            kept longer where the law requires it.</p>
                     </div>
                     <div class="mb-2">
                         <h2>10. Cookies Policy</h2>

@@ -20,7 +20,7 @@
             <div class="alert alert-info">
                 <div class="fw-semibold mb-1">Payment link detected</div>
                 <div class="small mb-1">After registration and nursery setup, subscription payment will be enabled automatically.</div>
-                <div class="small">Amount: {{ $paymentAmount }} GBP | Valid till: {{ optional($paymentLink->valid_until)->format('M d, Y') }}</div>
+                <div class="small">Amount: {{ $paymentAmount }} GBP | Valid till: {{ optional($paymentLink->valid_until)->format('d/m/Y') }}</div>
             </div>
         @endif
 
@@ -68,6 +68,8 @@
             <label for="password-confirm" class="form-label">{{ __('Confirm password') }}</label>
             <input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password">
         </div>
+
+        @include('partials.bot_check')
 
         <button type="submit" class="btn btn-primary btn-lg w-100">
             {{ __('Create account') }}

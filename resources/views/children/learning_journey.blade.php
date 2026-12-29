@@ -13,7 +13,7 @@
             <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
                 <a class="btn btn-primary btn-sm" href="{{ route('reports.child-logs.index') }}">Child Logs</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.learning-evidence') }}">Learning Evidence</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('children.overview') }}">Children Overview</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ route('children.index') }}">List of children</a>
             </div>
         </div>
 
@@ -74,7 +74,7 @@
                             <tr>
                                 <td class="fw-semibold">{{ $child->name }}</td>
                                 <td>{{ $child->room?->name ?? 'No room' }}</td>
-                                <td>{{ optional($child->date_of_birth)->format('d M Y') ?: 'Not set' }}</td>
+                                <td>{{ optional($child->date_of_birth)->format('d/m/Y') ?: 'Not set' }}</td>
                                 <td>
                                     <div class="d-flex flex-wrap justify-content-end gap-1">
                                         <a class="btn btn-outline-primary btn-sm" href="{{ route('children.edit', $child) }}?tab=getting-to-know">All About Me</a>

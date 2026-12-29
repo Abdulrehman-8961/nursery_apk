@@ -2,7 +2,7 @@
     $nursery = $list->nursery;
     $sender = $list->user;
     $items = $list->items ?? collect();
-    $logoUrl = !empty($nursery?->logo_path) ? asset('public/' . $nursery->logo_path) : null;
+    $logoUrl = !empty($nursery?->logo_path) ? \App\Support\Uploads::url($nursery->logo_path) : null;
 @endphp
 <!doctype html>
 <html lang="en">
@@ -33,7 +33,7 @@
                         </td>
                         <td style="padding:0 0 10px 0;" align="right">
                             <div style="font-size:12px; color:#6b7280;">Sent</div>
-                            <div style="font-size:14px; font-weight:700;">{{ optional($list->sent_at ?? $list->created_at)->format('M d, Y g:i A') }}</div>
+                            <div style="font-size:14px; font-weight:700;">{{ optional($list->sent_at ?? $list->created_at)->format('d/m/Y g:i A') }}</div>
                         </td>
                     </tr>
                 </table>

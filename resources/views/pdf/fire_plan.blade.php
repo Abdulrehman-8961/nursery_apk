@@ -47,13 +47,13 @@
     @if($currentMap)
         <h2>Current evacuation map - Version {{ $currentMap->version }}</h2>
         <p>
-            Uploaded/updated {{ $currentMap->uploaded_at->format('d M Y H:i') }}
-            - Review {{ $currentMap->review_date?->format('d M Y') ?: '-' }}
-            - Next review {{ $currentMap->next_review_date?->format('d M Y') ?: '-' }}
+            Uploaded/updated {{ $currentMap->uploaded_at->format('d/m/Y H:i') }}
+            - Review {{ $currentMap->review_date?->format('d/m/Y') ?: '-' }}
+            - Next review {{ $currentMap->next_review_date?->format('d/m/Y') ?: '-' }}
         </p>
 
-        @if($currentMap->map_path && preg_match('/\.(jpe?g|png)$/i', $currentMap->map_path) && is_file(public_path($currentMap->map_path)))
-            <img class="map" src="{{ public_path($currentMap->map_path) }}" alt="Current evacuation map">
+        @if($currentMap->map_path && preg_match('/\.(jpe?g|png)$/i', $currentMap->map_path) && is_file((string) \App\Support\Uploads::path($currentMap->map_path)))
+            <img class="map" src="{{ \App\Support\Uploads::path($currentMap->map_path) }}" alt="Current evacuation map">
         @elseif($currentMap->map_path)
             <p>PDF map attachment: {{ $currentMap->original_filename ?: basename($currentMap->map_path) }}</p>
         @endif
@@ -87,14 +87,14 @@
         <tbody>
             @forelse($drills as $drill)
                 <tr>
-                    <td>{{ $drill->drill_date->format('d M Y') }}</td>
+                    <td>{{ $drill->drill_date->format('d/m/Y') }}</td>
                     <td>{{ $drill->drill_time ? substr($drill->drill_time, 0, 5) : '-' }}</td>
                     <td>{{ $drill->evacuation_seconds ? $drill->evacuation_seconds . ' sec' : '-' }}</td>
                     <td>{{ $drill->child_count }} / {{ $drill->staff_count }}</td>
                     <td>{{ is_null($drill->all_children_accounted_for) ? '-' : ($drill->all_children_accounted_for ? 'Yes' : 'No') }}</td>
                     <td>{{ $drill->outcome === 'action_required' ? 'Action Required' : 'Satisfactory' }}</td>
                     <td>{{ ucfirst(str_replace('_', ' ', $drill->action_status)) }}</td>
-                    <td>{{ $drill->next_due_on?->format('d M Y') ?: '-' }}</td>
+                    <td>{{ $drill->next_due_on?->format('d/m/Y') ?: '-' }}</td>
                 </tr>
             @empty
                 <tr><td colspan="8">No drill records.</td></tr>
@@ -102,6 +102,6 @@
         </tbody>
     </table>
 
-    <div class="footer">Fire and evacuation plan generated {{ now()->format('d M Y H:i') }}</div>
+    <div class="footer">Fire and evacuation plan generated {{ now()->format('d/m/Y H:i') }}</div>
 </body>
 </html>

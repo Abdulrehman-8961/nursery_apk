@@ -32,7 +32,7 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Name of room</label>
-                            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $room->name) }}" required>
+                            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $room->name) }}" required minlength="2" maxlength="60">
                             @error('name')
                                 <span class="invalid-feedback">{{ $message }}</span>
                             @enderror

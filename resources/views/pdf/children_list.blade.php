@@ -17,7 +17,7 @@
             'nursery' => $nursery,
             'mode' => 'pdf',
             'title' => $listTitle ?? 'List of children',
-            'meta' => 'Generated ' . now()->format('d M Y'),
+            'meta' => 'Generated ' . now()->format('d/m/Y'),
         ])
 
         <table>

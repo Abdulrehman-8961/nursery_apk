@@ -36,8 +36,15 @@
                 <h2 class="section-title">{{ $page['table_title'] }}</h2>
                 <p class="section-subtitle mb-0">{{ $page['table_subtitle'] }}</p>
             </div>
-            <a class="btn btn-outline-secondary btn-sm" href="{{ route('ofsted-ready.index') }}">Overview</a>
         </div>
+
+        @if (!empty($page['filters']))
+            <div class="d-flex flex-wrap gap-2 mb-3" data-todo-filters>
+                @foreach ($page['filters'] as $filter)
+                    <a class="btn btn-sm {{ $filter['active'] ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ $filter['url'] }}">{{ $filter['label'] }}</a>
+                @endforeach
+            </div>
+        @endif
 
         <div class="table-responsive">
             <table class="table align-middle mb-0">
@@ -50,7 +57,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($page['rows'] as $row)
+                    @forelse ($page['rows'] as $row)
                         <tr>
                             <td class="fw-semibold">{{ $row['item'] }}</td>
                             <td>{{ $row['detail'] }}</td>
@@ -59,7 +66,9 @@
                                 <a class="btn btn-outline-primary btn-sm" href="{{ $row['url'] }}">{{ $row['action'] }}</a>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="4" class="text-muted">{{ $page['empty'] ?? 'Nothing to show.' }}</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

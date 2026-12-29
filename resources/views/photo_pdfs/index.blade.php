@@ -102,11 +102,11 @@
                                         @foreach ($drafts as $draft)
                                             <tr>
                                                 <td>
-                                                    <img src="{{ asset('public/' . $draft->image_path) }}"
+                                                    <img src="{{ \App\Support\Uploads::url($draft->image_path) }}"
                                                         alt="{{ $draft->name }}" class="photo-draft-thumb">
                                                 </td>
                                                 <td class="photo-draft-name">{{ $draft->name }}</td>
-                                                <td>{{ optional($draft->created_at)->format('d M Y h:i A') }}</td>
+                                                <td>{{ optional($draft->created_at)->format('d/m/Y h:i A') }}</td>
                                                 <td class="text-end">
                                                     <form method="POST"
                                                         action="{{ route('photo-pdfs.drafts.destroy', $draft) }}"
@@ -166,7 +166,7 @@
                                     <td>{{ $history->file_name }}</td>
                                     <td>{{ $history->item_count }}</td>
                                     <td>{{ $history->user?->name ?? 'Unknown' }}</td>
-                                    <td>{{ optional($history->created_at)->format('d M Y h:i A') }}</td>
+                                    <td>{{ optional($history->created_at)->format('d/m/Y h:i A') }}</td>
                                     <td class="text-end">
                                         <div class="photo-action-buttons justify-content-end">
                                             <a class="btn btn-outline-primary btn-sm text-primary border-0 photo-icon-button"

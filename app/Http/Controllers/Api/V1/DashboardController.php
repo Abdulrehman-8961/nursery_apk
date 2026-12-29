@@ -33,14 +33,17 @@ class DashboardController extends ApiController
         abort_unless(request()->user()->role === 'nursery', 403);
         $nursery = $this->nursery();
         $days = array_combine(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
-        $fields = collect(['name', 'operation', 'address', 'country', 'state', 'city', 'postal_code', 'phone'])->map(fn ($key) => [
-            'key' => $key, 'label' => \Illuminate\Support\Str::headline($key), 'type' => 'text', 'required' => $key === 'name',
-        ])->all();
+        // Labels and the Operation choice as on the website's Nursery Setup form.
+        $labels = ['name' => 'Name of nursery', 'address' => 'Address', 'country' => 'Country', 'state' => 'State', 'city' => 'City/Town', 'postal_code' => 'Postal code', 'phone' => 'Phone number'];
+        $fields = collect($labels)->map(fn ($label, $key) => [
+            'key' => $key, 'label' => $label, 'type' => 'text', 'required' => $key === 'name',
+        ])->values()->all();
+        array_splice($fields, 1, 0, [['key' => 'operation', 'label' => 'Operation', 'type' => 'choice', 'options' => ['private' => 'Private', 'public' => 'Public', 'nonprofit' => 'Non-profit']]]);
         $fields[] = ['key' => 'timezone', 'label' => 'Timezone', 'type' => 'choice', 'options' => array_combine(\DateTimeZone::listIdentifiers(), \DateTimeZone::listIdentifiers())];
         $fields[] = ['key' => 'opening_days', 'label' => 'Opening days', 'type' => 'multiple', 'options' => $days];
         $fields[] = ['key' => 'opening_times', 'label' => 'Opening times', 'type' => 'group', 'fields' => collect($days)->map(fn ($label, $key) => [
             'key' => $key, 'label' => $label, 'type' => 'group', 'fields' => [
-                ['key' => 'open', 'label' => 'Open', 'type' => 'time'], ['key' => 'close', 'label' => 'Close', 'type' => 'time'],
+                ['key' => 'open', 'label' => 'Opening time', 'type' => 'time'], ['key' => 'close', 'label' => 'Closing time', 'type' => 'time'],
             ],
         ])->values()->all()];
         $fields[] = ['key' => 'logo', 'label' => 'Logo', 'type' => 'file'];
@@ -104,7 +107,28 @@ class DashboardController extends ApiController
 
     public function childRecords(Request $request, string $section)
     {
-        return ApiResponse::success($this->mobileData($this->mobile()->childRecordSection($request, $section)));
+        $data = $this->mobileData($this->mobile()->childRecordSection($request, $section));
+
+        // The website's row buttons (ChildRecordsController) as app links: "Open …" / "About
+        // Child" go to Edit child on that tab; the report / Ofsted buttons open those pages.
+        $links = [
+            'Open All About Me' => 'Getting to know your child', 'About Child' => null,
+            'Required Documents' => 'Required Items / Upload Documents', 'Open Documents' => 'Required Items / Upload Documents',
+            'Open Required ID' => 'Required Items / Upload Documents', 'Open Medical' => 'Medical & health',
+        ];
+        $data['rows'] = collect($data['rows'] ?? [])->map(function ($row) use ($links) {
+            $childId = (int) data_get($row, 'child.id');
+            $row['action_links'] = collect($row['actions'] ?? [])->map(fn ($label) => ['label' => $label, 'link' => match (true) {
+                array_key_exists($label, $links) => ['type' => 'child', 'target' => 'child', 'id' => $childId, 'section' => $links[$label]],
+                $label === 'Medical Report' => ['type' => 'report', 'target' => 'medical-events', 'id' => null],
+                $label === 'Ofsted Ready' => ['type' => 'page', 'target' => 'ofsted-ready-overview', 'id' => null],
+                default => null,
+            }])->filter(fn ($action) => $action['link'] !== null)->values()->all();
+
+            return $row;
+        })->all();
+
+        return ApiResponse::success($data);
     }
 
     public function operations(Request $request)
@@ -149,8 +173,11 @@ class DashboardController extends ApiController
         $data['alerts'] = $web['alerts'];
         $data['room_overview'] = $web['room_overview'];
         $data['compliance_rows'] = $web['compliance_rows'];
+        $data['quick_action_groups'] = $web['quick_action_groups'];
+        $data['coming_up'] = $web['coming_up'];
+        $data['absence_reasons'] = $web['absence_reasons'];
         $data['children'] = collect($data['children'] ?? [])
-            ->map(fn (array $child) => $child + ($web['child_status'][(string) $child['id']] ?? []))
+            ->map(fn (array $child) => $child + ($web['child_status'][(string) $child['id']] ?? []) + ['absence_reason' => $web['absences'][(string) $child['id']] ?? null])
             ->values()
             ->all();
 

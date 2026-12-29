@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="container">
+    @include('staff._attendance_tabs', ['alerts' => false])
     <div class="section-card mb-3">
         <div class="section-header align-items-start">
             <div>
@@ -107,8 +108,8 @@
                                         {{ $member->rooms->pluck('name')->join(', ') }}
                                     @endif
                                 </td>
-                                <td>{{ optional($member->dbs_expiry_date)->format('d M Y') ?: 'Missing' }}</td>
-                                <td>{{ optional($member->training_certificate_expiry_date)->format('d M Y') ?: 'Missing' }}</td>
+                                <td>{{ optional($member->dbs_expiry_date)->format('d/m/Y') ?: 'Missing' }}</td>
+                                <td>{{ optional($member->training_certificate_expiry_date)->format('d/m/Y') ?: 'Missing' }}</td>
                                 @foreach (['am' => 'AM', 'pm' => 'PM'] as $period => $label)
                                     @php
                                         $sessionKey = $member->id . ':' . $period;

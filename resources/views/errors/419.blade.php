@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'Page expired')
+@section('code', 'Error 419')
+@section('heading', 'This page has expired')
+@section('message', 'You were away for a while, so the form timed out. Go back, refresh the page and try again.')

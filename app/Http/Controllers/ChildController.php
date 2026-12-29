@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Child;
 use App\Models\ChildRequiredItem;
@@ -17,6 +19,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChildController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -37,6 +41,7 @@ class ChildController extends Controller
             'opted_out'
         )->count();
         $textMessageStatus = $this->textMessageStatus($request);
+        $noTextContactsCount = count($this->noTextContactRows($nursery));
 
         $children = $this->applyChildListFilters($baseQuery, $textMessageStatus)
             ->with('room')
@@ -54,7 +59,8 @@ class ChildController extends Controller
             'selectedColumns',
             'blankColumns',
             'textMessageStatus',
-            'flaggedTextMessageContactsCount'
+            'flaggedTextMessageContactsCount',
+            'noTextContactsCount'
         ));
     }
 
@@ -95,7 +101,8 @@ class ChildController extends Controller
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'name' => ['required', 'string', 'max:255'],
             'photo' => ['nullable', 'image_or_heic', 'max:10240'],
-            'date_of_birth' => ['nullable', 'date'],
+            // Section 7: required, so checks such as the 27-month check can run.
+            'date_of_birth' => ['required', 'date', 'before_or_equal:today'],
             'country_of_birth' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', 'string', 'max:20'],
             'first_language' => ['nullable', 'string', 'max:255'],
@@ -328,7 +335,8 @@ if ($request->emergency_contact_phone) {
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'name' => ['required', 'string', 'max:255'],
             'photo' => ['nullable', 'image_or_heic', 'max:10240'],
-            'date_of_birth' => ['nullable', 'date'],
+            // Section 7: required, so checks such as the 27-month check can run.
+            'date_of_birth' => ['required', 'date', 'before_or_equal:today'],
             'country_of_birth' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', 'string', 'max:20'],
             'first_language' => ['nullable', 'string', 'max:255'],
@@ -628,7 +636,60 @@ if ($request->emergency_contact_phone) {
         return $pdf->download($childSlug . '-profile-form.pdf');
     }
 
+    /** About the child and Getting to know your child as a printable form. */
+    public function downloadAbout(Child $child)
+    {
+        $user = Auth::user();
+        $nursery = $this->resolveNursery($user);
+
+        if (!$nursery) {
+            abort(404);
+        }
+
+        if ($child->nursery_id !== $nursery->id) {
+            abort(403);
+        }
+
+        $child->load('room');
+
+        $pdf = Pdf::loadView('pdf.child_about', [
+            'nursery' => $nursery,
+            'child' => $child,
+            'sections' => \App\Support\Api\ChildProfileForm::gettingToKnowSections(),
+            'generatedAt' => now($nursery->timezone ?: config('app.timezone')),
+        ])->setPaper('a4', 'portrait');
+
+        $childSlug = Str::slug($child->name) ?: 'child-' . $child->id;
+
+        return $pdf->download($childSlug . '-about-the-child.pdf');
+    }
+
+    /** Shows the file in the browser (PDF viewer / image) instead of downloading it. */
+    public function openRequiredFile(ChildRequiredItemFile $file)
+    {
+        $fullPath = $this->requiredFilePath($file);
+        $name = $file->original_name ?: basename($fullPath);
+
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+        if (\Illuminate\Support\Facades\File::mimeType($fullPath) !== 'application/pdf') {
+            $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+        }
+
+        return response()->file($fullPath, $headers + [
+            'Content-Disposition' => \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition(
+                'inline', $name, preg_replace('#[/\\\\%"]#', '', Str::ascii($name)) ?: basename($fullPath)
+            ),
+        ]);
+    }
+
     public function downloadRequiredFile(ChildRequiredItemFile $file)
+    {
+        $fullPath = $this->requiredFilePath($file);
+
+        return response()->download($fullPath, $file->original_name ?: basename($fullPath));
+    }
+
+    private function requiredFilePath(ChildRequiredItemFile $file): string
     {
         $user = Auth::user();
         $nursery = $this->resolveNursery($user);
@@ -640,12 +701,12 @@ if ($request->emergency_contact_phone) {
             abort(403);
         }
 
-        $fullPath = public_path($file->file_path);
-        if (!is_file($fullPath)) {
+        $fullPath = Uploads::path($file->file_path);
+        if (!$fullPath) {
             abort(404);
         }
 
-        return response()->download($fullPath, $file->original_name ?: basename($fullPath));
+        return $fullPath;
     }
 
     public function downloadTodayLogs(Child $child)
@@ -713,6 +774,14 @@ if ($request->emergency_contact_phone) {
             abort(403);
         }
 
+        $this->removeChildWithFiles($child);
+
+        return redirect()->route('children.index')->with('status', 'Child removed.');
+    }
+
+    /** Deletes a child with its photos, documents, medical files and doctors. */
+    public function removeChildWithFiles(Child $child): void
+    {
         if ($child->photo_path) {
             $this->deleteUpload($child->photo_path);
         }
@@ -736,8 +805,6 @@ if ($request->emergency_contact_phone) {
         $child->doctors()->delete();
 
         $child->delete();
-
-        return redirect()->route('children.index')->with('status', 'Child removed.');
     }
 
     private function loadPrintableTodayLogs(int $nurseryId, int $childId, Carbon $from, Carbon $to)
@@ -788,7 +855,7 @@ if ($request->emergency_contact_phone) {
 
                 return [
                     'time' => $when ? $when->format('g:i A') : '',
-                    'date_time' => $when ? $when->format('d M Y, g:i A') : '',
+                    'date_time' => $when ? $when->format('d/m/Y g:i A') : '',
                     'type' => $type,
                     'type_label' => Str::headline($type),
                     'summary' => $summary !== '' ? $summary : Str::headline($type),
@@ -810,7 +877,7 @@ if ($request->emergency_contact_phone) {
 
         $startAt = $this->resolveMetaDateTime($meta['start_time'] ?? null, $timezone);
         $endAt = $this->resolveMetaDateTime($meta['end_time'] ?? null, $timezone);
-        $duration = $startAt && $endAt ? $this->formatDurationMinutes($startAt->diffInMinutes($endAt)) : null;
+        $duration = $startAt && $endAt ? $this->formatDurationMinutes((int) abs($startAt->diffInMinutes($endAt))) : null;
         $typeLabel = $entityType === 'solid'
             ? $this->normalizeSolidType($meta['type'] ?? null)
             : ($meta['type'] ?? null);
@@ -1453,14 +1520,8 @@ if ($request->emergency_contact_phone) {
 
     protected function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('child_', true) . '.' . strtolower($file->getClientOriginalExtension());
-        $file->move($destination, $filename);
-        $path = 'uploads/' . $folder . '/' . $filename;
-        $this->normalizeUploadedImageOrientation(public_path($path));
+        $path = Uploads::store($file, $folder);
+        $this->normalizeUploadedImageOrientation(Uploads::path($path));
 
         return $path;
     }
@@ -1531,17 +1592,6 @@ if ($request->emergency_contact_phone) {
         imagedestroy($image);
 
         return $rotated;
-    }
-
-    protected function deleteUpload(?string $path): void
-    {
-        if (!$path) {
-            return;
-        }
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 
     private function childListColumns(): array
@@ -1640,7 +1690,7 @@ if ($request->emergency_contact_phone) {
             'surname' => (string) data_get($about, 'surname', ''),
             'hebrew_name' => (string) data_get($about, 'hebrew_name', ''),
             'room' => (string) ($child->room?->name ?? 'Unassigned'),
-            'date_of_birth' => $child->date_of_birth?->format('M d, Y') ?? '',
+            'date_of_birth' => $child->date_of_birth?->format('d/m/Y') ?? '',
             'age' => (string) ($child->age ?? ''),
             'parent_name' => (string) ($child->parent_name ?? ''),
             'parent_email' => (string) ($child->parent_email ?? ''),
@@ -1650,12 +1700,10 @@ if ($request->emergency_contact_phone) {
                 : 'No phone recorded',
             'mother_name' => (string) data_get($guardians, 'mother_name', ''),
             'mother_ni_number' => (string) data_get($guardians, 'mother_ni_number', ''),
-            'mother_mobile' => (string) data_get($guardians, 'mother_mobile', ''),
+            'mother_mobile', 'father_mobile', 'guardian_mobile' => $this->guardianPhoneValue($child, Str::before($key, '_mobile')),
             'father_name' => (string) data_get($guardians, 'father_name', ''),
             'father_ni_number' => (string) data_get($guardians, 'father_ni_number', ''),
-            'father_mobile' => (string) data_get($guardians, 'father_mobile', ''),
             'guardian_name' => (string) data_get($guardians, 'guardian_name', ''),
-            'guardian_mobile' => (string) data_get($guardians, 'guardian_mobile', ''),
             'emergency_contact_name' => (string) ($child->emergency_contact_name ?? ''),
             'emergency_contact_phone' => (string) ($child->emergency_contact_phone ?? ''),
             'emergency_text_messages' => filled($child->emergency_contact_phone)
@@ -1663,6 +1711,13 @@ if ($request->emergency_contact_phone) {
                 : 'No phone recorded',
             default => '',
         };
+    }
+
+    private function guardianPhoneValue(Child $child, string $who): string
+    {
+        $phone = (string) data_get($child->parent_guardian_details ?? [], $who . '_mobile', '');
+
+        return $phone !== '' && !$child->guardianReceivesTexts($who) ? $phone . ' (does not receive texts)' : $phone;
     }
 
     private function textMessageStatus(Request $request): string
@@ -1676,18 +1731,65 @@ if ($request->emergency_contact_phone) {
             return $query;
         }
 
-        return $query->where(function ($contacts) {
-            $contacts
-                ->where(function ($parent) {
-                    $parent->whereNotNull('parent_phone')
-                        ->where('parent_phone', '<>', '')
-                        ->where('parent_receives_text_messages', false);
-                })
-                ->orWhere(function ($emergency) {
-                    $emergency->whereNotNull('emergency_contact_phone')
-                        ->where('emergency_contact_phone', '<>', '')
-                        ->where('emergency_contact_receives_text_messages', false);
-                });
-        });
+        return $query->withNoTextContact();
+    }
+
+    /** Children > "Contacts not receiving texts": one row per contact, to view, print or download. */
+    public function noTextContacts(Request $request)
+    {
+        $nursery = $this->resolveNursery(Auth::user());
+        abort_if(!$nursery, 404);
+
+        return view('children.no_text_contacts', [
+            'nursery' => $nursery,
+            'contacts' => $this->noTextContactRows($nursery),
+        ]);
+    }
+
+    public function noTextContactsPdf()
+    {
+        $nursery = $this->resolveNursery(Auth::user());
+        abort_if(!$nursery, 404);
+
+        return Pdf::loadView('pdf.no_text_contacts', [
+            'nursery' => $nursery,
+            'contacts' => $this->noTextContactRows($nursery),
+            'generatedAt' => now($nursery->timezone ?: config('app.timezone')),
+        ])->setPaper('a4', 'portrait')->download(Str::slug($nursery->name ?: 'nursery') . '-contacts-not-receiving-texts.pdf');
+    }
+
+    public function noTextContactsCsv(): StreamedResponse
+    {
+        $nursery = $this->resolveNursery(Auth::user());
+        abort_if(!$nursery, 404);
+        $rows = $this->noTextContactRows($nursery);
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Child', 'Room', 'Contact', 'Name', 'Phone']);
+            foreach ($rows as $row) {
+                fputcsv($out, [$row['child_name'], $row['room'], $row['relationship'], $row['name'], $row['phone']]);
+            }
+            fclose($out);
+        }, Str::slug($nursery->name ?: 'nursery') . '-contacts-not-receiving-texts.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @return array<int, array{child_id: int, child_name: string, room: string, relationship: string, name: ?string, phone: string}> */
+    public function noTextContactRows($nursery): array
+    {
+        return $this->applyChildListFilters(Child::where('nursery_id', $nursery->id), 'opted_out')
+            ->with('room')
+            ->orderBy('name')
+            ->get()
+            ->flatMap(fn (Child $child) => collect($child->noTextContacts())->map(fn ($contact) => [
+                'child_id' => $child->id,
+                'child_name' => $child->name,
+                'room' => $child->room?->name ?? 'Unassigned',
+                'relationship' => $contact['relationship'],
+                'name' => $contact['name'],
+                'phone' => $contact['phone'],
+            ]))
+            ->values()
+            ->all();
     }
 }

@@ -1,9 +1,12 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Edit Staff')
+@section('page_heading', ($selfService ?? false) ? 'My Profile' : 'Edit Staff')
 
 @section('content')
 @php
+    // $selfService: a staff member editing their own file ("My Profile"). Rooms, job title,
+    // employment type, start date and notes stay with the owner.
+    $selfService = $selfService ?? false;
     $selectedRooms = collect(old('rooms', $staff->rooms->pluck('id')->all()));
     $staffProfile = old('staff_profile_details', $staff->staff_profile_details ?? []);
     $employmentType = old('staff_profile_details.employment_type', data_get($staffProfile, 'employment_type'));
@@ -12,27 +15,59 @@
     <div class="page-hero">
         <div>
             <span class="hero-tag">Staff</span>
-            <h1 class="display-6 fw-bold mb-2">Edit staff member</h1>
-            <p class="text-muted mb-0">Update staff details and room assignments.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-secondary btn-lg" href="{{ route('staff.documents.index', $staff) }}">Documents</a>
-            <a class="btn btn-outline-secondary btn-lg" href="{{ route('staff.contract', $staff) }}">Agreement</a>
-            <a class="btn btn-outline-secondary btn-lg" href="{{ route('staff.references', $staff) }}">References</a>
-            <a class="btn btn-outline-secondary btn-lg" href="{{ route('staff.profile.download', $staff) }}">Print profile</a>
-            <a class="btn btn-outline-primary btn-lg" href="{{ route('staff.index') }}">Back to staff</a>
+            <h1 class="display-6 fw-bold mb-2">{{ $selfService ? 'My profile' : 'Edit staff member' }}</h1>
+            <p class="text-muted mb-0">{{ $selfService ? 'Fill in your own staff details.' : 'Update staff details and room assignments.' }}</p>
         </div>
     </div>
+    @if ($selfService)
+        @include('staff.partials.tabs', ['active' => 'profile'])
+        @if (session('status'))
+            <div class="alert alert-success">{{ session('status') }}</div>
+        @endif
+        <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+            {{-- Section 8: two-step login is set up on the account profile page. --}}
+            <a class="btn btn-outline-secondary" href="{{ route('profile.edit') }}#two-factor">
+                <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Two-step login: {{ $staff->hasTwoFactorEnabled() ? 'On' : 'Off' }}
+            </a>
+            <a class="btn btn-outline-secondary" href="{{ route('staff.profile.download', $staff) }}">Print profile</a>
+            <a class="btn btn-outline-primary" href="{{ $selfService ? route('home') : route('staff.index') }}">{{ $selfService ? 'Back to dashboard' : 'Back to staff' }}</a>
+        </div>
+    @else
+        @include('staff.partials.tabs', ['active' => 'profile'])
+        @if (session('status'))
+            <div class="alert alert-success">{{ session('status') }}</div>
+        @endif
+        {{-- Visible page buttons (the page hero is hidden site-wide). --}}
+        <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+            {{-- Section 8: the owner can turn two-step login off for staff who lost their phone. --}}
+            @if ($staff->hasTwoFactorEnabled())
+                <form method="POST" action="{{ route('two-factor.reset', $staff) }}"
+                    onsubmit="return confirm('Turn off two-step login for {{ e($staff->name) }}? Use this if they lost their phone.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-outline-warning">
+                        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Two-step login: On &middot; Turn off
+                    </button>
+                </form>
+            @else
+                <span class="btn btn-outline-secondary disabled" aria-disabled="true">
+                    <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Two-step login: Off
+                </span>
+            @endif
+            <a class="btn btn-outline-secondary" href="{{ route('staff.profile.download', $staff) }}">Print profile</a>
+            <a class="btn btn-outline-primary" href="{{ route('staff.index') }}">Back to staff</a>
+        </div>
+    @endif
 
     <div class="section-card">
         <div class="section-header">
             <div>
                 <h2 class="section-title">Staff profile</h2>
-                <p class="section-subtitle">Keep staff file details, checks, emergency contacts, and room assignments up to date.</p>
+                <p class="section-subtitle">{{ $selfService ? 'Keep your details, checks and emergency contact up to date. Your manager sets your job details and rooms.' : 'Keep staff file details, checks, emergency contacts, and room assignments up to date.' }}</p>
             </div>
         </div>
 
-        <form method="POST" action="{{ route('staff.update', $staff) }}">
+        <form method="POST" action="{{ $selfService ? route('staff.my-profile.update') : route('staff.update', $staff) }}">
             @csrf
             @method('PUT')
             <div class="row g-3">
@@ -106,7 +141,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Job title</label>
-                    <input type="text" name="staff_profile_details[job_title]" class="form-control @error('staff_profile_details.job_title') is-invalid @enderror"
+                    <input type="text" name="staff_profile_details[job_title]" @disabled($selfService) class="form-control @error('staff_profile_details.job_title') is-invalid @enderror"
                         value="{{ old('staff_profile_details.job_title', data_get($staffProfile, 'job_title')) }}">
                     @error('staff_profile_details.job_title')
                         <span class="invalid-feedback">{{ $message }}</span>
@@ -114,7 +149,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Employment type</label>
-                    <select name="staff_profile_details[employment_type]" class="form-select @error('staff_profile_details.employment_type') is-invalid @enderror">
+                    <select name="staff_profile_details[employment_type]" @disabled($selfService) class="form-select @error('staff_profile_details.employment_type') is-invalid @enderror">
                         <option value="">Select type</option>
                         <option value="full_time" @selected($employmentType === 'full_time')>Full time</option>
                         <option value="part_time" @selected($employmentType === 'part_time')>Part time</option>
@@ -128,7 +163,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Start date</label>
-                    <input type="date" name="staff_profile_details[start_date]" class="form-control @error('staff_profile_details.start_date') is-invalid @enderror"
+                    <input type="date" name="staff_profile_details[start_date]" @disabled($selfService) class="form-control @error('staff_profile_details.start_date') is-invalid @enderror"
                         value="{{ old('staff_profile_details.start_date', data_get($staffProfile, 'start_date')) }}">
                     @error('staff_profile_details.start_date')
                         <span class="invalid-feedback">{{ $message }}</span>
@@ -144,15 +179,20 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label">Rooms</label>
-                    <select name="rooms[]" class="form-select room-select @error('rooms') is-invalid @enderror" multiple>
-                        @foreach ($rooms as $room)
-                            <option value="{{ $room->id }}" @selected($selectedRooms->contains($room->id))>{{ $room->name }}</option>
-                        @endforeach
-                    </select>
-                    <div class="field-hint">Select the rooms this staff member can access.</div>
-                    @error('rooms')
-                        <span class="invalid-feedback">{{ $message }}</span>
-                    @enderror
+                    @if ($selfService)
+                        <input type="text" class="form-control" value="{{ $rooms->pluck('name')->implode(', ') ?: 'No rooms assigned' }}" disabled>
+                        <div class="field-hint">Your manager sets your job title, employment type, start date and rooms.</div>
+                    @else
+                        <select name="rooms[]" class="form-select room-select @error('rooms') is-invalid @enderror" multiple>
+                            @foreach ($rooms as $room)
+                                <option value="{{ $room->id }}" @selected($selectedRooms->contains($room->id))>{{ $room->name }}</option>
+                            @endforeach
+                        </select>
+                        <div class="field-hint">Select the rooms this staff member can access.</div>
+                        @error('rooms')
+                            <span class="invalid-feedback">{{ $message }}</span>
+                        @enderror
+                    @endif
                 </div>
 
                 <div class="col-12 mt-4">
@@ -230,6 +270,7 @@
                         <span class="invalid-feedback">{{ $message }}</span>
                     @enderror
                 </div>
+                @unless ($selfService)
                 <div class="col-12">
                     <label class="form-label">Staff notes</label>
                     <textarea name="staff_profile_details[notes]" class="form-control @error('staff_profile_details.notes') is-invalid @enderror" rows="3">{{ old('staff_profile_details.notes', data_get($staffProfile, 'notes')) }}</textarea>
@@ -237,10 +278,11 @@
                         <span class="invalid-feedback">{{ $message }}</span>
                     @enderror
                 </div>
+                @endunless
             </div>
             <div class="mt-4 d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-lg">Save changes</button>
-                <a class="btn btn-outline-secondary btn-lg" href="{{ route('staff.index') }}">Cancel</a>
+                <a class="btn btn-outline-secondary btn-lg" href="{{ $selfService ? route('home') : route('staff.index') }}">Cancel</a>
             </div>
         </form>
     </div>

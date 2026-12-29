@@ -14,6 +14,18 @@ use Illuminate\Validation\ValidationException;
 
 class StaffEmploymentController extends Controller
 {
+    /**
+     * The employment agreement fields a staff member fills in on their own file ("My Profile"):
+     * their details, bank details, the terms they agree to and their signature. Hours, pay,
+     * job title, start date, extra terms and the employer's part stay with the owner.
+     */
+    public const EMPLOYEE_CONTRACT_FIELDS = [
+        'employee_address', 'mobile_number', 'emergency_contact_name', 'emergency_contact_number',
+        'national_insurance_number', 'dbs_number', 'bank_account_holder', 'bank_address',
+        'bank_account_number', 'bank_sort_code', 'payment_consent', 'holiday_terms_accepted',
+        'key_worker_terms_accepted', 'employee_signature', 'employee_signed_on',
+    ];
+
     public function __construct()
     {
         $this->middleware(['auth', 'verified', 'nursery.subscription']);
@@ -21,13 +33,15 @@ class StaffEmploymentController extends Controller
 
     public function contract(User $staff)
     {
-        $nursery = $this->authorizeStaff($staff);
+        $nursery = $this->authorizeStaff($staff, true);
         $contract = $this->contractFor($staff, $nursery);
 
         return view('staff.contract', [
             'nursery' => $nursery,
             'staff' => $staff,
             'contract' => $contract,
+            'selfService' => $this->isSelf($staff),
+            'employeeFields' => self::EMPLOYEE_CONTRACT_FIELDS,
             'workingDays' => StaffContract::WORKING_DAYS,
             'paymentTerms' => StaffContract::PAYMENT_TERMS,
             'keyWorkerResponsibilities' => StaffContract::KEY_WORKER_RESPONSIBILITIES,
@@ -39,7 +53,10 @@ class StaffEmploymentController extends Controller
 
     public function updateContract(Request $request, User $staff)
     {
-        $nursery = $this->authorizeStaff($staff);
+        $nursery = $this->authorizeStaff($staff, true);
+        if ($this->isSelf($staff)) {
+            return $this->updateOwnContract($request, $staff, $nursery);
+        }
         $validated = $request->validate([
             'status' => ['required', Rule::in(['draft', 'completed'])],
             'employee_address' => ['nullable', 'string', 'max:2000'],
@@ -90,7 +107,7 @@ class StaffEmploymentController extends Controller
 
     public function downloadContract(User $staff)
     {
-        $nursery = $this->authorizeStaff($staff);
+        $nursery = $this->authorizeStaff($staff, true);
         $contract = $this->contractFor($staff, $nursery);
 
         return Pdf::loadView('pdf.staff_contract', [
@@ -176,6 +193,46 @@ class StaffEmploymentController extends Controller
         ])->setPaper('a4', 'portrait')->download((Str::slug($staff->name) ?: 'staff') . '-reference-pack.pdf');
     }
 
+    /** A staff member saves their own part of the agreement; the owner completes it. */
+    private function updateOwnContract(Request $request, User $staff, $nursery)
+    {
+        $contract = $this->contractFor($staff, $nursery);
+        if ($contract->status === 'completed') {
+            return redirect()->route('staff.contract', $staff)
+                ->withErrors(['status' => 'This agreement is completed. Ask your manager if something needs to change.']);
+        }
+
+        $validated = $request->validate([
+            'employee_address' => ['nullable', 'string', 'max:2000'],
+            'mobile_number' => ['nullable', 'string', 'max:50'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_number' => ['nullable', 'string', 'max:50'],
+            'national_insurance_number' => ['nullable', 'string', 'max:50'],
+            'dbs_number' => ['nullable', 'string', 'max:100'],
+            'bank_account_holder' => ['nullable', 'string', 'max:255'],
+            'bank_address' => ['nullable', 'string', 'max:2000'],
+            'bank_account_number' => ['nullable', 'string', 'max:50'],
+            'bank_sort_code' => ['nullable', 'string', 'max:50'],
+            'payment_consent' => ['nullable', 'boolean'],
+            'holiday_terms_accepted' => ['nullable', 'boolean'],
+            'key_worker_terms_accepted' => ['nullable', 'boolean'],
+            'employee_signature' => ['nullable', 'string', 'max:255'],
+            'employee_signed_on' => ['nullable', 'date'],
+        ]);
+        foreach (['payment_consent', 'holiday_terms_accepted', 'key_worker_terms_accepted'] as $field) {
+            $validated[$field] = (bool) ($validated[$field] ?? false);
+        }
+
+        $contract->fill(collect($validated)->only(self::EMPLOYEE_CONTRACT_FIELDS)->all());
+        $contract->nursery_id = $nursery->id;
+        $contract->staff_id = $staff->id;
+        $contract->status = 'draft';
+        $contract->created_by = $contract->created_by ?: Auth::id();
+        $contract->save();
+
+        return redirect()->route('staff.contract', $staff)->with('status', 'Your part of the agreement has been saved. Your manager will complete it.');
+    }
+
     private function contractFor(User $staff, $nursery): StaffContract
     {
         $contract = $staff->staffContract ?: new StaffContract(['nursery_id' => $nursery->id, 'staff_id' => $staff->id, 'status' => 'draft']);
@@ -190,7 +247,7 @@ class StaffEmploymentController extends Controller
                 'dbs_number' => data_get($profile, 'dbs_number'),
                 'employment_start_date' => data_get($profile, 'start_date'),
                 'job_title' => data_get($profile, 'job_title'),
-                'employer_name' => $nursery->owner?->name ?: Auth::user()->name,
+                'employer_name' => $nursery->owner?->name ?: ($this->isSelf($staff) ? null : Auth::user()->name),
             ]);
         }
         return $contract;
@@ -262,12 +319,20 @@ class StaffEmploymentController extends Controller
         }
     }
 
-    private function authorizeStaff(User $staff)
+    /** The owner, or (when $allowSelf) the staff member opening their own agreement. */
+    private function authorizeStaff(User $staff, bool $allowSelf = false)
     {
         $user = Auth::user();
-        abort_unless($user && $user->role === 'nursery', 403);
+        abort_unless($user && ($user->role === 'nursery' || ($allowSelf && $this->isSelf($staff))), 403);
         $nursery = $user->nursery ?? $user->ownedNursery;
         abort_unless($nursery && $staff->role === 'staff' && (int) $staff->nursery_id === (int) $nursery->id, 403);
         return $nursery;
+    }
+
+    private function isSelf(User $staff): bool
+    {
+        $user = Auth::user();
+
+        return $user && $user->role === 'staff' && (int) $user->id === (int) $staff->id;
     }
 }

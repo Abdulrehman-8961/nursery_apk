@@ -1,19 +1,16 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Low Stock Sent')
+@section('page_heading', 'Sent order')
 
 @section('content')
 <div class="row g-3">
-    <div class="col-12 col-lg-3">
-        @include('partials.settings_sidebar')
-    </div>
-    <div class="col-12 col-lg-9">
+    <div class="col-12">
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title mb-0">Sent Low Stock List</h2>
+                    <h2 class="section-title mb-0">Sent order</h2>
                     <div class="text-muted small">
-                        Sent {{ optional($list->sent_at)->format('M d, Y g:i A') }} by {{ $list->user?->name ?? '—' }}.
+                        Sent {{ optional($list->sent_at)->format('d/m/Y g:i A') }} by {{ $list->user?->name ?? '—' }}.
                     </div>
                 </div>
                 <div class="d-flex gap-2 phase-four-card-actions">

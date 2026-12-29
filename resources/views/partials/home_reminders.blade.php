@@ -8,7 +8,7 @@
         <div class="home-reminders-sound-row">
             <button type="button" class="btn btn-outline-danger btn-sm d-none" data-reminder-stop-sound>
                 <i class="fa-solid fa-volume-xmark" aria-hidden="true"></i>
-                <span>Stop Sound</span>
+                <span>{{ __('Stop Sound') }}</span>
             </button>
         </div>
 
@@ -62,6 +62,7 @@
                     @endphp
                     <div class="home-reminder-item{{ $isExtraAlert ? ' is-alert-extra' : '' }}" data-feed-type="medicine_reminder" data-feed-id="{{ $model->id }}"
                         data-reminder-sound-active="{{ ($item['is_due'] ?? true) ? 'true' : 'false' }}"
+                        data-feed-children="{{ $model->children->pluck('id')->implode(',') }}"
                         data-feed-occurrence="{{ optional($time)->format('Y-m-d H:i') }}"
                         data-feed-repeat="{{ $repeatMode }}"
                         data-feed-repeat-interval="{{ (int) ($model->repeat_interval_minutes ?? 0) }}">
@@ -119,8 +120,8 @@
             <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
         </span>
         <div>
-            <div class="home-feed-title">No urgent alerts</div>
-            <div class="home-feed-meta">Everything is clear for the selected day.</div>
+            <div class="home-feed-title">{{ __('No urgent alerts') }}</div>
+            <div class="home-feed-meta">{{ __('Everything is clear for the selected day.') }}</div>
         </div>
     </div>
 @endif

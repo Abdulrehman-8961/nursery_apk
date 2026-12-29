@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Customize Home')
+@section('page_heading', 'Home layout')
 
 @section('content')
 @php
@@ -17,13 +17,13 @@
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title">Customize Home</h2>
+                    <h2 class="section-title">{{ __('Home layout') }}</h2>
                     {{-- <div class="dev-banner" role="status" aria-live="polite">
                         Under development
                     </div> --}}
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm">Back</a>
+                    <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm">{{ __('Back') }}</a>
                 </div>
             </div>
 
@@ -34,37 +34,63 @@
 
     <ul class="nav nav-tabs mb-3">
         <li class="nav-item">
-            <button class="nav-link active" type="button">For Rooms</button>
+            <button class="nav-link active" type="button">{{ __('For Rooms') }}</button>
         </li>
         <li class="nav-item">
-            <button class="nav-link" type="button" disabled>For Parents</button>
+            <button class="nav-link" type="button" disabled>{{ __('For Parents') }}</button>
         </li>
     </ul>
 
     <div class="small text-muted mb-2">
-        Add and remove the categories that will be available for each room, drag boxes to reorder.
-        The customization will automatically synchronize on each room devices.
+        {{ __('Add and remove the categories that will be available for each room, drag boxes to reorder. The customization will automatically synchronize on each room devices.') }}
     </div>
 
     <label class="form-check mb-3">
         <input class="form-check-input" type="checkbox" checked>
-        <span class="form-check-label">Teachers can modify their home page</span>
+        <span class="form-check-label">{{ __('Teachers can modify their home page') }}</span>
     </label>
 
     <form method="POST" action="{{ route('home.customize.save') }}" data-customize-form>
         @csrf
 
+        @php
+            // "All rooms" is the dashboard with no room selected; a room without its own
+            // setting also uses it. An empty saved list means every action is switched off.
+            $allRoomsRow = $customizations['all'] ?? null;
+            $allRoomsEnabled = is_array($allRoomsRow?->enabled_actions) ? $allRoomsRow->enabled_actions : $defaultKeys;
+            $customizeCards = collect([['key' => 'all', 'name' => 'All rooms', 'hint' => 'Used when the dashboard shows all rooms.']])
+                ->concat($rooms->map(fn ($room) => ['key' => (string) $room->id, 'name' => $room->name, 'hint' => null]));
+        @endphp
         <div class="row g-3">
-            @foreach ($rooms as $room)
+            @foreach ($customizeCards as $card)
                 @php
-                    $row = $customizations[(string) $room->id] ?? null;
-                    $enabled = is_array($row?->enabled_actions) && !empty($row->enabled_actions) ? $row->enabled_actions : $defaultKeys;
+                    $row = $customizations[$card['key']] ?? null;
+                    $enabled = is_array($row?->enabled_actions) ? $row->enabled_actions : $allRoomsEnabled;
                 @endphp
                 <div class="col-12 col-md-5 col-lg-4">
                     <div class="customize-room-card">
-                        <div class="customize-room-title">{{ $room->name }}</div>
-                        <input type="hidden" name="rooms[{{ $room->id }}][present]" value="1">
+                        <div class="customize-room-title">{{ $card['name'] }}</div>
+                        @if ($card['hint'])
+                            <div class="small text-muted mb-2">{{ $card['hint'] }}</div>
+                        @endif
+                        <input type="hidden" name="rooms[{{ $card['key'] }}][present]" value="1">
 
+                        {{-- One switch per quick action group; it turns all the group's types on or off for this room. --}}
+                        @foreach (\App\Support\QuickActionGroups::all() as $groupKey => $group)
+                            @php
+                                $groupKeys = \App\Support\QuickActionGroups::keys($groupKey);
+                                $groupOn = count(array_intersect($groupKeys, $enabled)) > 0;
+                            @endphp
+                            <label class="customize-item">
+                                <span class="customize-item-left">
+                                    <span>{{ __($group['label']) }}</span>
+                                    <small class="text-muted">{{ collect($group['types'])->pluck('label')->unique()->map(fn ($label) => __($label))->implode(', ') }}</small>
+                                </span>
+                                <input type="checkbox" data-group-toggle data-group-keys='@json($groupKeys)' {{ $groupOn ? 'checked' : '' }}
+                                    aria-label="Show {{ $group['label'] }} in {{ $card['name'] }}">
+                            </label>
+                        @endforeach
+                        <div class="d-none" data-action-keys>
                         @foreach ($actions as $action)
                             @php
                                 // "medical" is a group in quick actions; in feed we control the individual items.
@@ -80,11 +106,12 @@
                                     </span>
                                     <span>{{ $action['label'] }}</span>
                                 </span>
-                                <input type="checkbox" name="rooms[{{ $room->id }}][enabled][]" value="{{ $action['key'] }}" {{ $checked ? 'checked' : '' }}>
+                                <input type="checkbox" name="rooms[{{ $card['key'] }}][enabled][]" value="{{ $action['key'] }}" {{ $checked ? 'checked' : '' }}>
                             </label>
                         @endforeach
+                        </div>
 
-                        <a href="#" class="small d-inline-block mt-2" data-copy-room="{{ $room->id }}">Copy to other rooms</a>
+                        <a href="#" class="small d-inline-block mt-2" data-copy-room="{{ $card['key'] }}">{{ __('Copy to other rooms') }}</a>
                     </div>
                 </div>
             @endforeach
@@ -175,6 +202,23 @@
             return;
         }
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const syncGroupToggles = () => {
+            form.querySelectorAll('[data-group-toggle]').forEach((toggle) => {
+                const card = toggle.closest('.customize-room-card');
+                const keys = JSON.parse(toggle.dataset.groupKeys || '[]');
+                toggle.checked = keys.some((key) => card.querySelector(`[data-action-keys] input[value="${key}"]`)?.checked);
+            });
+        };
+        form.addEventListener('change', (event) => {
+            const toggle = event.target.closest('[data-group-toggle]');
+            if (!toggle) return;
+            const card = toggle.closest('.customize-room-card');
+            JSON.parse(toggle.dataset.groupKeys || '[]').forEach((key) => {
+                const box = card.querySelector(`[data-action-keys] input[value="${key}"]`);
+                if (box) box.checked = toggle.checked;
+            });
+        }, true);
+        window.addEventListener('nf:customize-copied', syncGroupToggles);
         let saveTimer = null;
         const saveAll = async () => {
             try {
@@ -238,7 +282,7 @@
                     },
                     credentials: 'same-origin',
                     body: JSON.stringify({
-                        source_room_id: parseInt(sourceRoomId, 10),
+                        source_room_id: sourceRoomId === 'all' ? 'all' : parseInt(sourceRoomId, 10),
                         enabled,
                     }),
                 });
@@ -247,13 +291,14 @@
                 }
                 const data = await res.json();
                 applyEnabledToOtherRooms(sourceRoomId, data.enabled || enabled);
+                window.dispatchEvent(new Event('nf:customize-copied'));
             } catch (e) {
                 // ignore
             }
         };
 
         form.addEventListener('change', (e) => {
-            const input = e.target.closest('input[type="checkbox"][name^="rooms["]');
+            const input = e.target.closest('input[type="checkbox"][name^="rooms["], [data-group-toggle]');
             if (!input) {
                 return;
             }

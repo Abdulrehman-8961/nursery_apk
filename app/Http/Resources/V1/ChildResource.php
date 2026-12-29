@@ -18,6 +18,8 @@ class ChildResource extends JsonResource
             'photo_url' => PublicFile::url($this->photo_path),
             'date_of_birth' => optional($this->date_of_birth)->toDateString(),
             'age' => $this->age,
+            // Display age, same format as the website ("1 year 2 months").
+            'age_label' => \App\Support\ChildAge::label($this->resource),
             'gender' => $this->gender,
             'parent_name' => $this->parent_name,
             'parent_email' => $this->parent_email,
@@ -25,6 +27,8 @@ class ChildResource extends JsonResource
             'emergency_contact_name' => $this->emergency_contact_name,
             'emergency_contact_phone' => $this->emergency_contact_phone,
             'medical_alerts' => $this->medicalAlertSummary(),
+            // The website's "Text-message flag" badge: a contact with a phone who opted out of texts.
+            'text_message_flag' => $this->noTextContacts() !== [],
         ];
     }
 }

@@ -4,7 +4,9 @@
 
 @section('content')
 <div class="container">
-    <div class="page-hero"><div><span class="hero-tag">Staff</span><h1 class="display-6 fw-bold mb-2">Add staff in the office</h1><p class="text-muted mb-0">Create the account directly instead of sending an invitation.</p></div><a class="btn btn-outline-secondary" href="{{ route('staff.index') }}">Back to staff</a></div>
+    <div class="page-hero"><div><span class="hero-tag">Staff</span><h1 class="display-6 fw-bold mb-2">Add staff in the office</h1><p class="text-muted mb-0">Create the account directly instead of sending an invitation.</p></div></div>
+    {{-- Visible page buttons (the page hero is hidden site-wide). --}}
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3"><a class="btn btn-outline-secondary" href="{{ route('staff.blank-form') }}"><i class="fa-solid fa-print me-1"></i> Print blank form</a><a class="btn btn-outline-secondary" href="{{ route('staff.index') }}">Back to staff</a></div>
     <div class="section-card">
         <form method="POST" action="{{ route('staff.store') }}">@csrf
             <div class="row g-3">

@@ -11,8 +11,8 @@
         <div class="home-feed-empty-icon">
             <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
         </div>
-        <div class="home-feed-empty-title">No messages yet</div>
-        <div class="home-feed-empty-subtitle">Start a message from the quick actions panel.</div>
+        <div class="home-feed-empty-title">{{ __('No messages yet') }}</div>
+        <div class="home-feed-empty-subtitle">{{ __('Start a message from the quick actions panel.') }}</div>
     </div>
 @else
     @foreach ($feedItems as $item)
@@ -31,7 +31,7 @@
                 data-feed-date="{{ optional($model->scheduled_for ?? $model->created_at)->format('Y-m-d') }}"
                 data-feed-time="{{ optional($model->scheduled_for ?? $model->created_at)->format('H:i') }}"
                 data-feed-staff-only="{{ $model->staff_only ? 1 : 0 }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/msg_v2.svg') }}" alt="Message">
                 </div>
@@ -42,15 +42,15 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($thumbs->isNotEmpty())
                         <div class="home-feed-thumbs">
                             @foreach ($thumbs as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Message attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Message attachment">
                             @endforeach
 
                             @if ($feedItems instanceof \Illuminate\Pagination\LengthAwarePaginator && $feedItems->hasPages())
@@ -58,7 +58,7 @@
                                     <ul class="pagination pagination-sm justify-content-center mb-0">
                                         <li class="page-item {{ $feedItems->onFirstPage() ? 'disabled' : '' }}">
                                             <a class="page-link" href="{{ $feedItems->previousPageUrl() }}"
-                                                data-feed-page="{{ max(1, $feedItems->currentPage() - 1) }}">Prev</a>
+                                                data-feed-page="{{ max(1, $feedItems->currentPage() - 1) }}">{{ __('Prev') }}</a>
                                         </li>
                                         <li class="page-item disabled">
                                             <span class="page-link">Page {{ $feedItems->currentPage() }} /
@@ -67,7 +67,7 @@
                                         <li
                                             class="page-item {{ $feedItems->currentPage() >= $feedItems->lastPage() ? 'disabled' : '' }}">
                                             <a class="page-link" href="{{ $feedItems->nextPageUrl() }}"
-                                                data-feed-page="{{ min($feedItems->lastPage(), $feedItems->currentPage() + 1) }}">Next</a>
+                                                data-feed-page="{{ min($feedItems->lastPage(), $feedItems->currentPage() + 1) }}">{{ __('Next') }}</a>
                                         </li>
                                     </ul>
                                 </nav>
@@ -75,13 +75,14 @@
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'bottle')
@@ -120,7 +121,7 @@
                 data-feed-qty="{{ $model->quantity }}" data-feed-unit="{{ $model->unit }}"
                 data-feed-reaction="{{ $model->reaction }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/bib_v2.svg') }}" alt="Bottle">
                 </div>
@@ -133,26 +134,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($thumbs->isNotEmpty())
                         <div class="home-feed-thumbs">
                             @foreach ($thumbs as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Bottle attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Bottle attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'diaper')
@@ -171,39 +173,40 @@
                 data-feed-stool-consistency="{{ $model->stool_consistency }}"
                 data-feed-stool-color="{{ $model->stool_color }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
-                    <img src="{{ asset('public/icons/diapers_v2.svg') }}" alt="Diaper">
+                    <img src="{{ asset('public/icons/diapers_v2.svg') }}" alt="Nappy">
                 </div>
                 <div class="home-feed-body">
                     <div class="home-feed-title">
                         <a class="home-feed-link" href="{{ route('diapers.show', $model) }}" target="_blank"
                             rel="noopener">
-                            {{ $model->note ?? 'Diaper update' }}
+                            {{ $model->note ?? 'Nappy update' }}
                         </a>
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($thumbs->isNotEmpty())
                         <div class="home-feed-thumbs">
                             @foreach ($thumbs as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Diaper attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Nappy attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'sleep')
@@ -256,19 +259,20 @@
                     @endif
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'activity')
@@ -297,7 +301,7 @@
                 data-feed-activity-type="{{ $model->activity_type }}" data-feed-reaction="{{ $model->reaction }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
                 data-feed-portfolio="{{ $model->add_to_portfolio ? 1 : 0 }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/toys_v2.svg') }}" alt="Activity">
                 </div>
@@ -311,26 +315,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Activity attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Activity attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'photo')
@@ -345,7 +350,7 @@
                 data-feed-time="{{ optional($model->taken_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-title="{{ e($model->title) }}"
                 data-feed-portfolio="{{ $model->add_to_portfolio ? 1 : 0 }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/camera_v2.svg') }}" alt="Photo">
                 </div>
@@ -358,26 +363,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Photo attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Photo attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'diary')
@@ -392,7 +398,7 @@
                 data-feed-time="{{ optional($model->entry_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-title="{{ e($model->title) }}" data-feed-notes="{{ e($model->notes) }}"
                 data-feed-portfolio="{{ $model->add_to_portfolio ? 1 : 0 }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/diary_v2.svg') }}" alt="Diary">
                 </div>
@@ -405,26 +411,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Diary attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Diary attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'solid')
@@ -458,7 +465,7 @@
                 data-feed-qty-unit="{{ $model->quantity_unit }}" data-feed-menu-type="{{ $model->menu_type }}"
                 data-feed-reaction="{{ $model->reaction }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/eat_v2.svg') }}" alt="Solid">
                 </div>
@@ -471,26 +478,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Solid attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Solid attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'potty')
@@ -521,7 +529,7 @@
                 data-feed-pee="{{ $model->pee ? 1 : 0 }}" data-feed-empty="{{ $model->empty ? 1 : 0 }}"
                 data-feed-accident="{{ $model->accident ? 1 : 0 }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/potty_v2.svg') }}" alt="Potty">
                 </div>
@@ -534,26 +542,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Potty attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Potty attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'cup')
@@ -584,7 +593,7 @@
                 data-feed-cup-type="{{ $model->cup_type }}" data-feed-qty="{{ $model->quantity }}"
                 data-feed-unit="{{ $model->unit }}" data-feed-reaction="{{ $model->reaction }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/cup_v2.svg') }}" alt="Cup">
                 </div>
@@ -597,26 +606,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Cup attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Cup attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'health')
@@ -633,7 +643,7 @@
                 data-feed-extra-note="{{ e($model->extra_note) }}"
                 data-feed-staff-only="{{ $model->staff_only ? 1 : 0 }}"
                 data-feed-private-notes="{{ e($model->private_notes) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Health">
                 </div>
@@ -646,26 +656,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Health attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Health attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'temperature')
@@ -684,7 +695,7 @@
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
                 data-feed-staff-only="{{ $model->staff_only ? 1 : 0 }}"
                 data-feed-private-notes="{{ e($model->private_notes) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Temperature">
                 </div>
@@ -697,26 +708,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Temperature attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Temperature attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'medicine')
@@ -733,7 +745,7 @@
                 data-feed-medicine="{{ e($model->medicine) }}" data-feed-qty="{{ e($model->quantity) }}"
                 data-feed-unit="{{ e($model->unit) }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Medicine">
                 </div>
@@ -746,26 +758,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Medicine attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Medicine attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'medicine_reminder')
@@ -791,7 +804,7 @@
                 data-feed-medicine="{{ e($model->medicine) }}" data-feed-qty="{{ e($model->quantity) }}"
                 data-feed-unit="{{ e($model->unit) }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/need_v2.svg') }}" alt="Reminder">
                 </div>
@@ -804,29 +817,30 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($isRepeating)
-                            {{ strtolower($repeatLabel) }}
+                            &middot; {{ strtolower($repeatLabel) }}
                         @endif
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Medicine reminder attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Medicine reminder attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'vaccine')
@@ -842,7 +856,7 @@
                 data-feed-time="{{ optional($model->recorded_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-vaccine="{{ e($model->vaccine) }}" data-feed-reaction="{{ e($model->reaction) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Vaccine">
                 </div>
@@ -855,33 +869,34 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Vaccine attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Vaccine attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'doctor_visit')
             @php
                 $childNames = $model->children->pluck('name')->implode(', ');
                 $time = $model->recorded_at ?? $model->created_at;
-                $title = $model->doctor ? 'Doctor: ' . $model->doctor : 'Doctor Visit';
+                $title = $model->doctor ? 'Doctor: ' . $model->doctor : 'GP visit';
             @endphp
             <div class="home-feed-card" data-feed-type="doctor_visit" data-feed-id="{{ $model->id }}"
                 data-feed-children="{{ $model->children->pluck('id')->implode(',') }}"
@@ -889,9 +904,9 @@
                 data-feed-time="{{ optional($model->recorded_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-doctor="{{ e($model->doctor) }}" data-feed-reaction="{{ e($model->reaction) }}"
                 data-feed-notes="{{ e($model->notes) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
-                    <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Doctor visit">
+                    <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="GP visit">
                 </div>
                 <div class="home-feed-body">
                     <div class="home-feed-title">
@@ -902,26 +917,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Doctor visit attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="GP visit attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'height')
@@ -936,7 +952,7 @@
                 data-feed-time="{{ optional($model->recorded_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-value="{{ e($model->value) }}" data-feed-unit="{{ e($model->unit) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Height">
                 </div>
@@ -949,26 +965,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Height attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Height attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'weight')
@@ -983,7 +1000,7 @@
                 data-feed-time="{{ optional($model->recorded_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-value="{{ e($model->value) }}" data-feed-unit="{{ e($model->unit) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Weight">
                 </div>
@@ -996,26 +1013,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Weight attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Weight attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'head_size')
@@ -1030,7 +1048,7 @@
                 data-feed-time="{{ optional($model->recorded_at ?? $model->created_at)->format('H:i') }}"
                 data-feed-value="{{ e($model->value) }}" data-feed-unit="{{ e($model->unit) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Head size">
                 </div>
@@ -1043,26 +1061,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Head size attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Head size attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'teething')
@@ -1079,7 +1098,7 @@
                 data-feed-tooth-label="{{ e($model->tooth_label) }}"
                 data-feed-erupted="{{ $model->erupted ? 1 : 0 }}" data-feed-lost="{{ $model->lost ? 1 : 0 }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/doctor_v2.svg') }}" alt="Teething">
                 </div>
@@ -1092,26 +1111,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Teething attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Teething attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'mood')
@@ -1127,7 +1147,7 @@
                 data-feed-duration="{{ $model->duration_minutes ?? 0 }}"
                 data-feed-mood-type="{{ e($model->mood_type) }}" data-feed-reaction="{{ e($model->reaction) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/mood_v2.svg') }}" alt="Mood">
                 </div>
@@ -1141,26 +1161,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Mood attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Mood attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'milestone')
@@ -1177,7 +1198,7 @@
                 data-feed-milestone-type="{{ e($model->milestone_type) }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
                 data-feed-portfolio="{{ $model->add_to_portfolio ? 1 : 0 }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/milestone_v2.svg') }}" alt="Milestone">
                 </div>
@@ -1190,26 +1211,27 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Milestone attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Milestone attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'document')
@@ -1217,7 +1239,7 @@
                 $childNames = $model->children->pluck('name')->implode(', ');
                 $time = $model->recorded_at ?? $model->created_at;
                 $title = $model->title ?: ($childNames ? $childNames . ' document' : 'Document');
-                $fileUrl = $model->file_path ? asset('public/' . $model->file_path) : '';
+                $fileUrl = $model->file_path ? \App\Support\Uploads::url($model->file_path) : '';
             @endphp
             <div class="home-feed-card" data-feed-type="document" data-feed-id="{{ $model->id }}"
                 data-feed-children="{{ $model->children->pluck('id')->implode(',') }}"
@@ -1237,10 +1259,10 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($fileUrl)
                         <div class="home-feed-meta">
@@ -1250,13 +1272,14 @@
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'incident_report')
@@ -1272,7 +1295,7 @@
                 data-feed-duration="{{ $model->duration_minutes ?? 0 }}" data-feed-title="{{ e($model->title) }}"
                 data-feed-notes="{{ e($model->notes) }}" data-feed-staff-only="{{ $model->staff_only ? 1 : 0 }}"
                 data-feed-private-notes="{{ e($model->private_notes) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/incident_v2.svg') }}" alt="Incident Report">
                 </div>
@@ -1285,29 +1308,30 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($model->staff_only)
-                            <span class="badge bg-secondary ms-2">Private</span>
+                            <span class="badge bg-secondary ms-2">{{ __('Private') }}</span>
                         @endif
                     </div>
                     @if (!empty($model->image_paths))
                         <div class="home-feed-thumbs">
                             @foreach (collect($model->image_paths)->take(3) as $path)
-                                <img src="{{ asset('public/' . $path) }}" alt="Incident attachment">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Incident attachment">
                             @endforeach
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'need')
@@ -1343,19 +1367,20 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'behavior')
@@ -1363,8 +1388,8 @@
                 $childNames = $model->children->pluck('name')->implode(', ');
                 $time = $model->recorded_at ?? $model->created_at;
                 $typeMap = ['uh_oh' => 'Uh-oh!', 'good' => 'Good', 'warning' => 'Warning', 'excellent' => 'Excellent'];
-                $typeLabel = $typeMap[$model->behavior_type] ?? ($model->behavior_type ?: 'Behavior');
-                $title = $model->note ?: 'Behavior: ' . $typeLabel;
+                $typeLabel = $typeMap[$model->behavior_type] ?? ($model->behavior_type ?: 'Behaviour');
+                $title = $model->note ?: 'Behaviour: ' . $typeLabel;
                 $images = collect($model->image_paths ?? [])
                     ->filter()
                     ->values();
@@ -1380,7 +1405,7 @@
                 data-feed-private-notes="{{ e($model->private_notes) }}"
                 data-feed-images="{{ e($images->implode('|')) }}">
                 <div class="home-feed-avatar">
-                    <img src="{{ asset('public/icons/behavior_v2.svg') }}" alt="Behavior">
+                    <img src="{{ asset('public/icons/behavior_v2.svg') }}" alt="Behaviour">
                 </div>
                 <div class="home-feed-body">
                     <div class="home-feed-title">
@@ -1391,19 +1416,19 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($model->all_day)
-                            <span class="text-muted">(All day)</span>
+                            <span class="text-muted">{{ __('(All day)') }}</span>
                         @endif
                     </div>
                     @if ($images->isNotEmpty())
                         <div class="message-preview-grid mt-2">
                             @foreach ($images->take(4) as $path)
-                                <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('public/' . $path) }}" alt="Behavior photo"
+                                <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener" aria-label="Open photo" title="Open photo">
+                                    <img src="{{ \App\Support\Uploads::url($path) }}" alt="Behaviour photo"
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;">
                                 </a>
                             @endforeach
@@ -1413,13 +1438,14 @@
                         @endif
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'lesson')
@@ -1452,14 +1478,14 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($model->file_path)
                         <div class="mt-2">
-                            <a class="home-feed-link small" href="{{ asset('public/' . $model->file_path) }}"
+                            <a class="home-feed-link small" href="{{ \App\Support\Uploads::url($model->file_path) }}"
                                 target="_blank" rel="noopener">
                                 <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                                 {{ $model->original_name ?: 'View file' }}
@@ -1467,13 +1493,14 @@
                         </div>
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'observation')
@@ -1510,16 +1537,16 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($images->isNotEmpty())
                         <div class="message-preview-grid mt-2">
                             @foreach ($images->take(4) as $path)
-                                <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('public/' . $path) }}" alt="Observation photo"
+                                <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener" aria-label="Open photo" title="Open photo">
+                                    <img src="{{ \App\Support\Uploads::url($path) }}" alt="Observation photo"
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;">
                                 </a>
                             @endforeach
@@ -1529,13 +1556,14 @@
                         @endif
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'name_to_face')
@@ -1579,13 +1607,14 @@
                         @endif
                     </div>
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'nursing')
@@ -1617,7 +1646,7 @@
                 data-feed-right-minutes="{{ (int) ($model->right_minutes ?? 0) }}"
                 data-feed-last-side="{{ e($model->last_side) }}" data-feed-reaction="{{ e($model->reaction) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/nursing_v2.svg') }}" alt="Nursing">
                 </div>
@@ -1633,16 +1662,16 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($images->isNotEmpty())
                         <div class="message-preview-grid mt-2">
                             @foreach ($images->take(4) as $path)
-                                <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('public/' . $path) }}" alt="Nursing photo"
+                                <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener" aria-label="Open photo" title="Open photo">
+                                    <img src="{{ \App\Support\Uploads::url($path) }}" alt="Nursing photo"
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;">
                                 </a>
                             @endforeach
@@ -1652,13 +1681,14 @@
                         @endif
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'pumping')
@@ -1690,7 +1720,7 @@
                 data-feed-volume="{{ $model->volume !== null ? (float) $model->volume : '' }}"
                 data-feed-unit="{{ e($model->unit) }}" data-feed-side="{{ e($model->side) }}"
                 data-feed-note="{{ e($model->note) }}" data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/pump_v2.svg') }}" alt="Pumping">
                 </div>
@@ -1706,16 +1736,16 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($images->isNotEmpty())
                         <div class="message-preview-grid mt-2">
                             @foreach ($images->take(4) as $path)
-                                <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('public/' . $path) }}" alt="Pumping photo"
+                                <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener" aria-label="Open photo" title="Open photo">
+                                    <img src="{{ \App\Support\Uploads::url($path) }}" alt="Pumping photo"
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;">
                                 </a>
                             @endforeach
@@ -1725,13 +1755,14 @@
                         @endif
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'bath')
@@ -1763,7 +1794,7 @@
                 data-feed-items="{{ collect($model->bath_items ?? [])->implode('|') }}"
                 data-feed-reaction="{{ e($model->reaction) }}" data-feed-note="{{ e($model->note) }}"
                 data-feed-extra-note="{{ e($model->extra_note) }}"
-                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => asset('public/' . $path))->implode('|') }}">
+                data-feed-images="{{ collect($model->image_paths ?? [])->map(fn($path) => \App\Support\Uploads::url($path))->implode('|') }}">
                 <div class="home-feed-avatar">
                     <img src="{{ asset('public/icons/bath_v2.svg') }}" alt="Bath">
                 </div>
@@ -1779,16 +1810,16 @@
                     </div>
                     <div class="home-feed-meta">
                         {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
                         @if ($childNames)
-                            about {{ $childNames }}
+                            &middot; for {{ $childNames }}
                         @endif
+                        &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                     @if ($images->isNotEmpty())
                         <div class="message-preview-grid mt-2">
                             @foreach ($images->take(4) as $path)
-                                <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                                    <img src="{{ asset('public/' . $path) }}" alt="Bath photo"
+                                <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener" aria-label="Open photo" title="Open photo">
+                                    <img src="{{ \App\Support\Uploads::url($path) }}" alt="Bath photo"
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;">
                                 </a>
                             @endforeach
@@ -1798,19 +1829,19 @@
                         @endif
                     @endif
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @elseif ($item['type'] === 'sign')
             @php
                 $childNames = $model->children->pluck('name')->implode(', ');
-                $signLabel = $model->sign_type === 'sign_out' ? 'Sign Out' : 'Sign In';
             @endphp
             <div class="home-feed-card" data-feed-type="sign" data-feed-id="{{ $model->id }}"
                 data-feed-children="{{ $model->children->pluck('id')->implode(',') }}"
@@ -1823,23 +1854,20 @@
                 </div>
                 <div class="home-feed-body">
                     <div class="home-feed-title">
-                        {{ str_replace('<name>',$childNames,$model->note) ?: ($childNames ? $childNames . ': ' . $signLabel : $signLabel) }}
+                        {{ \App\Support\FeedText::signTitle($childNames, $model->sign_type, $model->note) }}
                     </div>
                     <div class="home-feed-meta">
-                        {{ optional($time)->format('g:i A') }}
-                        by {{ $model->user?->name ?? 'Unknown' }}
-                        @if ($childNames)
-                            about {{ $childNames }}
-                        @endif
+                        {{ optional($time)->format('g:i A') }} &middot; recorded by {{ $model->user?->name ?? 'Unknown' }}
                     </div>
                 </div>
-                <div class="home-feed-actions">
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Edit" data-feed-edit>
-                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                <div class="home-feed-actions dropdown">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions" title="Actions">
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" aria-label="Delete" data-feed-delete>
-                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-feed-edit><i class="fa-solid fa-pen me-2" aria-hidden="true"></i>{{ __('Edit') }}</button></li>
+                        <li><button type="button" class="dropdown-item text-danger" data-feed-delete><i class="fa-solid fa-trash me-2" aria-hidden="true"></i>{{ __('Delete') }}</button></li>
+                    </ul>
                 </div>
             </div>
         @endif

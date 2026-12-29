@@ -89,7 +89,7 @@
             'nursery' => $nursery,
             'mode' => 'pdf',
             'title' => 'Incident Report',
-            'meta' => $from->toDateString() . ' to ' . $to->toDateString(),
+            'meta' => $from ? $from->toDateString() . ' to ' . $to->toDateString() : 'All dates',
         ])
 
         <table>

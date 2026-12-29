@@ -1,18 +1,18 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Attendance Sheet')
+@section('page_heading', 'Weekly attendance sheet')
 
 @section('content')
 <div class="att-print">
     <div class="section-card att-toolbar no-print">
         <div class="section-header">
             <div>
-                <h2 class="section-title">Attendance Sheet</h2>
+                <h2 class="section-title">Weekly attendance sheet</h2>
                 <p class="section-subtitle">Choose the week and room, then print a clean weekly register.</p>
             </div>
             <div class="phase-four-card-actions">
                 <button type="button" class="btn btn-primary btn-sm" data-att-print>Print</button>
-                <a href="{{ route('reports.attendance.index') }}" class="btn btn-outline-secondary btn-sm">Attendance Log</a>
+                <a href="{{ route('reports.attendance.index') }}" class="btn btn-outline-secondary btn-sm">Back to attendance</a>
             </div>
         </div>
 
@@ -38,7 +38,7 @@
             <div class="att-sheet-top">
                 <div class="att-brand">
                     @if (!empty($nursery?->logo_path))
-                        <img class="att-brand-logo" src="{{ asset('public/' . $nursery->logo_path) }}" alt="Nursery logo">
+                        <img class="att-brand-logo" src="{{ \App\Support\Uploads::url($nursery->logo_path) }}" alt="Nursery logo">
                     @endif
                     @php
                         $nurseryName = trim((string) ($nursery->name ?? '')) ?: config('app.name');
@@ -117,6 +117,39 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Section 6: phones get a simple list; the table above is kept for wider screens and print. --}}
+            <div class="att-mobile-list">
+                @forelse ($rows as $row)
+                    <div class="att-mobile-child">
+                        <div class="att-mobile-name">{{ $row['name'] }}</div>
+                        @if (!empty($row['medical_alerts']))
+                            <div class="att-alert">
+                                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                {{ implode(' | ', array_slice($row['medical_alerts'], 0, 2)) }}
+                            </div>
+                        @endif
+                        <dl class="att-mobile-days">
+                            @foreach ($weekDays as $day)
+                                @php
+                                    $pair = $row['days'][$day->toDateString()] ?? ['arrive' => '', 'depart' => ''];
+                                @endphp
+                                <dt>{{ $day->format('D d/m') }}</dt>
+                                <dd>
+                                    @if ($pair['arrive'] === '' && $pair['depart'] === '')
+                                        <span class="text-muted">-</span>
+                                    @else
+                                        {{ __('Arrive') }} {{ $pair['arrive'] !== '' ? $pair['arrive'] : '-' }}
+                                        &middot; {{ __('Depart') }} {{ $pair['depart'] !== '' ? $pair['depart'] : '-' }}
+                                    @endif
+                                </dd>
+                            @endforeach
+                        </dl>
+                    </div>
+                @empty
+                    <p class="text-center text-muted py-4 mb-0">No children found.</p>
+                @endforelse
             </div>
 
             {{-- <div class="att-key">
@@ -241,6 +274,21 @@
         .att-filter-field {
             min-width: 100%;
         }
+    }
+
+    /* Section 6: simple list on phones, table on wider screens and when printing. */
+    .att-mobile-list { display: none; }
+    @media screen and (max-width: 767.98px) {
+        .att-sheet-preview .table-responsive { display: none; }
+        .att-sheet { min-width: 0; border: 0; padding: 0; }
+        .att-sheet-top { grid-template-columns: 1fr; gap: 4px; }
+        .att-brand, .att-brand-name, .att-brand-sub { min-width: 0; overflow-wrap: anywhere; }
+        .att-mobile-list { display: grid; gap: 0.75rem; }
+        .att-mobile-child { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.75rem; }
+        .att-mobile-name { font-weight: 700; margin-bottom: 0.25rem; }
+        .att-mobile-days { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; margin: 0.5rem 0 0; font-size: 0.875rem; }
+        .att-mobile-days dt { font-weight: 600; color: #4b5563; }
+        .att-mobile-days dd { margin: 0; }
     }
 
     @media print {

@@ -19,7 +19,7 @@ class BillingController extends Controller
     {
         $this->billingService = app(NurseryBillingService::class);
         $this->squarePayments = app(SquarePaymentService::class);
-        $this->middleware('auth')->except('square_webhook');
+        $this->middleware('auth')->except('square_webhook', 'appCheckout');
     }
 
     public function show()
@@ -37,6 +37,17 @@ class BillingController extends Controller
         }
 
         return view('billing.subscribe', compact('nursery'));
+    }
+
+    /** Opened from the mobile app with a signed, 15-minute link: sign the owner in, then billing. */
+    public function appCheckout(Request $request, \App\Models\User $user)
+    {
+        abort_unless($user->role === 'nursery', 403);
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('billing.subscribe');
     }
 
     public function history()
@@ -102,7 +113,7 @@ class BillingController extends Controller
             return response()->json(['message' => 'Nursery not found.'], 404);
         }
 
-        if ($nursery->isSubscriptionActive() && $nursery->gateway_status !== 'past_due') {
+        if ($nursery->isSubscriptionActive() && !in_array($nursery->gateway_status, ['past_due', 'trial_canceled'], true)) {
             return response()->json(['message' => 'Subscription already active.'], 409);
         }
 
@@ -143,6 +154,71 @@ class BillingController extends Controller
             'message' => 'Payment recorded.',
             'payment_id' => data_get($payment, 'id'),
         ]);
+    }
+
+    /** New nurseries: save the card and start one month free (charged automatically after). */
+    public function startTrial(Request $request)
+    {
+        $nursery = $this->ownerNursery();
+
+        if (!$nursery->canStartTrial()) {
+            return response()->json(['message' => 'The free trial is not available for this nursery.'], 409);
+        }
+
+        if (!$this->squarePayments->isConfigured()) {
+            return response()->json(['message' => 'Square is not configured yet.'], 422);
+        }
+
+        $validated = $request->validate([
+            'source_id' => ['required', 'string'],
+            'cardholder_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $result = $this->squarePayments->saveCard(
+                $nursery,
+                $validated['source_id'],
+                $validated['cardholder_name'] ?? null
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Square card save failed.', [
+                'nursery_id' => $nursery->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $this->billingService->startTrial($nursery, $result['customer'], $result['card']);
+
+        return response()->json(['message' => 'Free trial started.']);
+    }
+
+    public function cancelTrial()
+    {
+        $nursery = $this->ownerNursery();
+
+        if (!$nursery->isOnTrial()) {
+            return back()->withErrors(['billing' => 'There is no active free trial to cancel.']);
+        }
+
+        $this->billingService->cancelTrial($nursery, $this->squarePayments);
+
+        return back()->with('status', 'Free trial cancelled. Your card will not be charged.');
+    }
+
+    private function ownerNursery(): Nursery
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'nursery') {
+            abort(403);
+        }
+
+        $nursery = $user->nursery ?? $user->ownedNursery;
+        abort_unless($nursery, 404, 'Nursery not found.');
+
+        return $nursery;
     }
 
     public function confirm(Request $request)

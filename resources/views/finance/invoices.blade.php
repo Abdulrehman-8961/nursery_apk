@@ -17,12 +17,11 @@
         <div class="section-header align-items-start">
             <div>
                 <h2 class="section-title">Invoices</h2>
-                <p class="section-subtitle mb-0">Invoice records and payment receipts for {{ $nursery->name }}.</p>
+                <p class="section-subtitle mb-0">Invoices and receipts for {{ $nursery->name }}'s NurseryFlow subscription.</p>
             </div>
             <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
-                <a class="btn btn-primary btn-sm" href="{{ route('billing.history') }}">Parent Payments</a>
-                <a class="btn btn-outline-primary btn-sm" href="{{ route('billing.subscribe') }}">Billing</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('finance.index') }}">Finance Overview</a>
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('billing.subscribe') }}">Back to my subscription</a>
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('billing.history') }}">Payment history</a>
             </div>
         </div>
 
@@ -72,7 +71,7 @@
                             @endphp
                             <tr>
                                 <td class="fw-semibold">{{ $invoiceNumber }}</td>
-                                <td>{{ $paidAt ? $paidAt->format('M d, Y') : '-' }}</td>
+                                <td>{{ $paidAt ? $paidAt->format('d/m/Y') : '-' }}</td>
                                 <td>{{ $formatAmount($payment) }}</td>
                                 <td><span class="badge bg-success">{{ ucfirst($payment->status ?? 'succeeded') }}</span></td>
                                 <td class="text-end">

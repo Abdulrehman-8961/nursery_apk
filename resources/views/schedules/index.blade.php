@@ -8,7 +8,7 @@
         <div>
             <div class="text-muted small">Nursery</div>
             <h1 class="h3 mb-1">Daily Schedule</h1>
-            <div class="text-muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D, d M Y') }}</div>
+            <div class="text-muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D d/m/Y') }}</div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <form method="GET" action="{{ route('schedules.index') }}" class="d-flex align-items-center gap-2">

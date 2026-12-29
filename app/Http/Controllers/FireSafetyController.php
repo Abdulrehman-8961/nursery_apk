@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
 use App\Models\FireDrill;
 use App\Models\FireEvacuationMapVersion;
 use App\Models\FirePlan;
@@ -331,11 +332,7 @@ class FireSafetyController extends Controller
     {
         DB::transaction(function () use ($nurseryId, $plan, $upload) {
             FireEvacuationMapVersion::where('nursery_id', $nurseryId)->update(['is_current' => false]);
-            $directory = 'uploads/fire-evacuation-maps/' . $nurseryId;
-            File::ensureDirectoryExists(public_path($directory));
-            $filename = Str::uuid() . '.' . strtolower($upload->getClientOriginalExtension());
-            $upload->move(public_path($directory), $filename);
-            $path = $directory . '/' . $filename;
+            $path = Uploads::store($upload, 'fire-evacuation-maps/' . $nurseryId);
             $version = ((int) FireEvacuationMapVersion::where('nursery_id', $nurseryId)->max('version')) + 1;
             FireEvacuationMapVersion::create([
                 'nursery_id' => $nurseryId,

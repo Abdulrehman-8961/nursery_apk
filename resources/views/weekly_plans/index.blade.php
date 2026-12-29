@@ -8,10 +8,10 @@
         <div>
             <div class="text-muted small">Nursery</div>
             <div class="fw-bold">{{ $nursery->name }}</div>
-            <div class="text-muted small">Week starting {{ $weekStart }}</div>
+            <div class="text-muted small">Week starting {{ \Carbon\Carbon::parse($weekStart)->format('d/m/Y') }}</div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <form method="GET" action="{{ route('weekly-plans.index') }}" class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="GET" action="{{ route('weekly-plans.index') }}" class="d-flex flex-wrap align-items-center gap-2">
                 <label class="small text-muted mb-0">Any date</label>
                 <input type="date" name="date" value="{{ $weekStart }}" class="form-control form-control-sm" style="max-width: 170px;">
                 <button class="btn btn-sm btn-outline-primary" type="submit">Go</button>
@@ -65,7 +65,7 @@
                     <input type="hidden" name="weekly_plan_id" value="{{ $plan->id }}">
                     <div style="min-width: 260px;">
                         <label class="form-label small text-muted mb-1">New heading</label>
-                        <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Creative play" maxlength="160" required>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. 9:00 – 10:00" maxlength="160" required>
                     </div>
                     <button class="btn btn-sm btn-primary" type="submit">Add</button>
                 </form>
@@ -144,8 +144,17 @@
                 @csrf
                 <input type="hidden" name="weekly_plan_id" value="{{ $plan->id }}">
 
-                <div class="table-responsive">
-                    <table class="table table-bordered align-top mb-0" style="min-width: 980px;">
+                {{-- Section 6: on phones the plan shows one day at a time; pick the day here. --}}
+                <div class="wp-day-tabs" role="tablist" aria-label="Day">
+                    @foreach ($days as $day)
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-wp-day-tab="{{ $day['dow'] }}" role="tab">
+                            {{ $day['label'] }}
+                        </button>
+                    @endforeach
+                </div>
+
+                <div class="table-responsive wp-grid-wrap">
+                    <table class="table table-bordered align-top mb-0 wp-grid" style="min-width: 980px;">
                         <thead class="table-light">
                             <tr>
                                 <th style="width: 110px;"></th>
@@ -158,10 +167,10 @@
                         </thead>
                         <tbody>
                             @foreach ($days as $day)
-                                <tr>
+                                <tr data-wp-day="{{ $day['dow'] }}">
                                     <th class="table-light">
                                         <div class="fw-bold">{{ $day['label'] }}</div>
-                                        <div class="text-muted small">{{ $day['date'] }}</div>
+                                        <div class="text-muted small">{{ \Carbon\Carbon::parse($day['date'])->format('d/m/Y') }}</div>
                                     </th>
                                     @foreach ($categories as $cat)
                                         @php
@@ -170,7 +179,7 @@
                                             $selectedAreas = collect($cell?->learning_areas ?? []);
                                             $selectedActivity = $cell?->activity ?? '';
                                         @endphp
-                                        <td>
+                                        <td data-label="{{ $cat->title }}">
                                             <div class="mb-2">
                                                 <label class="form-label small text-muted mb-1">7 areas of learning</label>
                                                 <select
@@ -231,7 +240,7 @@
                     </table>
                 </div>
 
-                <div class="mt-3 d-flex gap-2">
+                <div class="mt-3 d-flex flex-wrap gap-2">
                     <button class="btn btn-primary" type="submit" id="wpSaveBtn">Save weekly plan</button>
                     <a class="btn btn-outline-secondary" href="{{ route('weekly-plans.index', ['date' => $weekStart]) }}">Reset</a>
                     <div class="small text-muted align-self-center d-none" id="wpSaveStatus">Saving...</div>
@@ -242,8 +251,47 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+    /* Section 6: one day per screen on phones instead of a 5-column table. */
+    .wp-day-tabs { display: none; }
+    @media (max-width: 767.98px) {
+        .wp-day-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+        .wp-day-tabs .btn { flex: 1 1 0; min-width: 3.5rem; }
+        .wp-day-tabs .btn.active { color: #fff; background: var(--bs-primary); }
+        .wp-grid-wrap { overflow: visible; }
+        .wp-grid { min-width: 0 !important; border: 0; }
+        .wp-grid thead { display: none; }
+        .wp-grid, .wp-grid tbody, .wp-grid tr, .wp-grid th, .wp-grid td { display: block; width: 100%; }
+        .wp-grid tr { display: none; border: 0; }
+        .wp-grid tr.is-active-day { display: block; }
+        .wp-grid tbody th { border: 0; border-radius: 8px; margin-bottom: 0.5rem; }
+        .wp-grid td { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 0.75rem; padding: 0.75rem; }
+        .wp-grid td::before { content: attr(data-label); display: block; font-weight: 700; margin-bottom: 0.5rem; }
+    }
+</style>
+@endpush
+
 @push('scripts')
 <script>
+    // Section 6: day picker for the phone layout of the weekly plan.
+    document.addEventListener('DOMContentLoaded', () => {
+        const tabs = [...document.querySelectorAll('[data-wp-day-tab]')];
+        const rows = [...document.querySelectorAll('.wp-grid tr[data-wp-day]')];
+        if (!tabs.length || !rows.length) return;
+        const show = (dow) => {
+            rows.forEach((row) => row.classList.toggle('is-active-day', row.dataset.wpDay === String(dow)));
+            tabs.forEach((tab) => {
+                const active = tab.dataset.wpDayTab === String(dow);
+                tab.classList.toggle('active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        };
+        tabs.forEach((tab) => tab.addEventListener('click', () => show(tab.dataset.wpDayTab)));
+        const today = String(new Date().getDay());
+        show(rows.some((row) => row.dataset.wpDay === today) ? today : rows[0].dataset.wpDay);
+    });
+
     document.addEventListener('DOMContentLoaded', () => {
         if (window.jQuery && jQuery.fn.select2) {
             jQuery('.js-staff-select').select2({

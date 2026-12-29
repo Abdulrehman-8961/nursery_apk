@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -89,7 +90,32 @@ class Child extends Model
     'emergency_contact_phone_prefix',
     ];
 
+    /** A child a parent registered through the nursery's registration link, waiting for staff approval. */
+    public const REGISTRATION_PENDING = 'pending';
+
+    /**
+     * Children waiting for approval are hidden everywhere (registers, ratios, invoices, reports, the app)
+     * until staff approve them. Use pendingRegistrations() / withoutGlobalScope('registered') to reach them.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('registered', function (Builder $builder) {
+            $builder->whereNull($builder->qualifyColumn('registration_status'));
+        });
+    }
+
+    public static function pendingRegistrations(): Builder
+    {
+        return static::withoutGlobalScope('registered')->where('registration_status', self::REGISTRATION_PENDING);
+    }
+
+    public function isPendingRegistration(): bool
+    {
+        return $this->registration_status === self::REGISTRATION_PENDING;
+    }
+
     protected $casts = [
+    'registered_at' => 'datetime',
         'date_of_birth' => 'date',
         'chick_other_id_start' => 'date',
         'chick_other_id_end' => 'date',
@@ -136,6 +162,51 @@ class Child extends Model
         'emergency_contact_receives_text_messages' => 'boolean',
     ];
 
+    /** Section 7: names are capitalised when saved ("moishi marelus" -> "Moishi Marelus"). */
+    public function setNameAttribute($value): void
+    {
+        $this->attributes['name'] = \App\Support\PersonName::tidy($value);
+    }
+
+    public function setParentNameAttribute($value): void
+    {
+        $this->attributes['parent_name'] = \App\Support\PersonName::tidy($value);
+    }
+
+    public function setEmergencyContactNameAttribute($value): void
+    {
+        $this->attributes['emergency_contact_name'] = \App\Support\PersonName::tidy($value);
+    }
+
+    public function setCollectionNameAttribute($value): void
+    {
+        $this->attributes['collection_name'] = \App\Support\PersonName::tidy($value);
+    }
+
+    /** Section 7: two-letter initials for when there is no photo ("Moishi Marelus" -> "MM"). */
+    public function getInitialsAttribute(): string
+    {
+        return \App\Support\PersonName::initials($this->name);
+    }
+
+    /**
+     * Section 7: the photo address, or null when there is no proper photo (none saved, or the
+     * saved file is missing), so the page shows the initials instead of a broken image.
+     */
+    public function photoUrl(): ?string
+    {
+        $path = trim((string) $this->photo_path);
+        if ($path === '') {
+            return null;
+        }
+
+        if (\App\Support\Uploads::normalize($path) !== null && \App\Support\Uploads::path($path) === null) {
+            return null;
+        }
+
+        return \App\Support\Uploads::url($path);
+    }
+
     public function menuPlans()
     {
         return $this->hasMany(ChildMenuPlan::class);
@@ -154,6 +225,33 @@ class Child extends Model
     public function room()
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /** Parent accounts (role "parent") that can see this child in the family area. */
+    public function parents()
+    {
+        return $this->belongsToMany(User::class, 'child_parent')->withTimestamps();
+    }
+
+    /** Direct Debit mandates (GoCardless) the parents set up for this child's fees. */
+    public function directDebitMandates()
+    {
+        return $this->hasMany(DirectDebitMandate::class);
+    }
+
+    public function activeMandate(): ?DirectDebitMandate
+    {
+        return $this->directDebitMandates()->whereIn('status', ['active', 'submitted', 'pending_submission'])->whereNotNull('mandate_id')->latest()->first();
+    }
+
+    public function parentInvitations()
+    {
+        return $this->hasMany(ParentInvitation::class);
+    }
+
+    public function parentMessages()
+    {
+        return $this->hasMany(ParentMessage::class);
     }
 
     public function doctors()
@@ -296,5 +394,54 @@ class Child extends Model
     public function outingCardIsReady(): bool
     {
         return $this->outingCardMissingFields() === [];
+    }
+
+    /** Mother / father / guardian mobiles: their "receives text messages" flag lives in parent_guardian_details. */
+    public const GUARDIAN_TEXT_CONTACTS = ['mother' => 'Mother', 'father' => 'Father', 'guardian' => 'Guardian'];
+
+    /** Whether a mother / father / guardian mobile receives texts. Not answered yet counts as yes. */
+    public function guardianReceivesTexts(string $who): bool
+    {
+        return (string) data_get($this->parent_guardian_details ?? [], $who . '_receives_text_messages', '1') !== '0';
+    }
+
+    /**
+     * Every parent / guardian contact with a phone number and whether it receives text messages:
+     * [type, relationship, name, phone, receives_texts].
+     */
+    public function textContacts(): array
+    {
+        $guardians = $this->parent_guardian_details ?? [];
+        $contacts = [
+            ['type' => 'parent', 'relationship' => $this->parent_relationship ? ucfirst($this->parent_relationship) : 'Parent', 'name' => $this->parent_name, 'phone' => $this->parent_phone, 'receives_texts' => (bool) $this->parent_receives_text_messages],
+        ];
+        foreach (self::GUARDIAN_TEXT_CONTACTS as $who => $label) {
+            $contacts[] = ['type' => $who, 'relationship' => $label, 'name' => data_get($guardians, $who . '_name'), 'phone' => data_get($guardians, $who . '_mobile'), 'receives_texts' => $this->guardianReceivesTexts($who)];
+        }
+        $contacts[] = ['type' => 'emergency', 'relationship' => 'Emergency contact', 'name' => $this->emergency_contact_name, 'phone' => $this->emergency_contact_phone, 'receives_texts' => (bool) $this->emergency_contact_receives_text_messages];
+
+        return array_values(array_filter($contacts, fn ($contact) => filled($contact['phone'])));
+    }
+
+    /** Children with at least one contact (with a phone) marked as not receiving text messages. */
+    public function scopeWithNoTextContact($query)
+    {
+        return $query->where(function ($contacts) {
+            $contacts
+                ->where(fn ($parent) => $parent->whereNotNull('parent_phone')->where('parent_phone', '<>', '')->where('parent_receives_text_messages', false))
+                ->orWhere(fn ($emergency) => $emergency->whereNotNull('emergency_contact_phone')->where('emergency_contact_phone', '<>', '')->where('emergency_contact_receives_text_messages', false));
+            foreach (array_keys(self::GUARDIAN_TEXT_CONTACTS) as $who) {
+                $contacts->orWhere(fn ($guardian) => $guardian
+                    ->where('parent_guardian_details->' . $who . '_receives_text_messages', '0')
+                    ->whereNotNull('parent_guardian_details->' . $who . '_mobile')
+                    ->where('parent_guardian_details->' . $who . '_mobile', '<>', ''));
+            }
+        });
+    }
+
+    /** The contacts above marked as not receiving text messages (to send to the printer instead). */
+    public function noTextContacts(): array
+    {
+        return array_values(array_filter($this->textContacts(), fn ($contact) => !$contact['receives_texts']));
     }
 }

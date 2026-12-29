@@ -1,29 +1,63 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Low Stock')
+@section('page_heading', 'Stock')
 
 @section('content')
 @php
     $catalogGroups = $catalogItems->groupBy(fn($item) => $item->category ?: 'Uncategorised');
+    $lowNames = $list->items->pluck('quantity', 'item')->mapWithKeys(fn ($qty, $name) => [mb_strtolower($name) => $qty]);
+    $stockFilter = request('show') === 'low' ? 'low' : 'all';
 @endphp
 <div class="row g-3">
-    <div class="col-12 col-lg-3">
-        @include('partials.settings_sidebar')
-    </div>
-    <div class="col-12 col-lg-9">
+    <div class="col-12">
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title mb-0">Low Stock</h2>
-                    <div class="text-muted small">Select from your saved items and send the list by email when you’re done.</div>
+                    <h2 class="section-title mb-0">Stock</h2>
+                    <div class="text-muted small">Mark the items that are running low, then send the order by email.</div>
                 </div>
-                <div class="d-flex gap-2 phase-four-card-actions">
-                    <a href="{{ route('low-stock.export.csv', $list) }}" class="btn btn-outline-secondary btn-sm">Export CSV</a>
-                    <a href="{{ route('low-stock.export.pdf', $list) }}" class="btn btn-outline-secondary btn-sm">Export PDF</a>
-                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#lowStockCatalogModal">Add Item</button>
-                    <a href="{{ route('low-stock.history') }}" class="btn btn-outline-secondary btn-sm">History</a>
+                <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
+                    <button type="button" class="btn btn-primary btn-sm" data-stock-order>Order</button>
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Export</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{{ route('low-stock.export.csv', $list) }}">Export CSV</a></li>
+                            <li><a class="dropdown-item" href="{{ route('low-stock.export.pdf', $list) }}">Export PDF</a></li>
+                        </ul>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#lowStockCatalogModal">Manage items</button>
+                    <a href="{{ route('low-stock.history') }}" class="btn btn-outline-secondary btn-sm">Order history</a>
                 </div>
             </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3" data-stock-filters>
+                <button type="button" class="btn btn-sm {{ $stockFilter === 'all' ? 'btn-primary' : 'btn-outline-primary' }}" data-stock-filter="all">All items ({{ $catalogItems->count() }})</button>
+                <button type="button" class="btn btn-sm {{ $stockFilter === 'low' ? 'btn-primary' : 'btn-outline-primary' }}" data-stock-filter="low">Low stock ({{ $list->items->count() }})</button>
+            </div>
+
+            <div class="{{ $stockFilter === 'all' ? '' : 'd-none' }}" data-stock-panel="all">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light"><tr><th>Item</th><th>Category</th><th>Supplier</th><th>Status</th><th class="text-end"></th></tr></thead>
+                        <tbody>
+                            @forelse ($catalogItems->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE) as $catalogItem)
+                                @php $lowKey = mb_strtolower($catalogItem->name); @endphp
+                                <tr>
+                                    <td class="fw-semibold">{{ $catalogItem->name }}</td>
+                                    <td>{{ $catalogItem->category ?: 'Uncategorised' }}</td>
+                                    <td>{{ $catalogItem->supplier ?: '—' }}</td>
+                                    <td>@if ($lowNames->has($lowKey))<span class="badge bg-warning text-dark">Low{{ filled($lowNames[$lowKey]) ? ' · qty ' . $lowNames[$lowKey] : '' }}</span>@else<span class="badge bg-success">In stock</span>@endif</td>
+                                    <td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm" data-stock-mark-low="{{ $catalogItem->id }}">Mark low</button></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="text-muted small">No items yet. Use Manage items to add them.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="{{ $stockFilter === 'low' ? '' : 'd-none' }}" data-stock-panel="low">
 
             <div class="alert alert-info py-2">
                 Starter catalog included from the stock-list requirements: <strong>Groceries, Household, Baby Care, Amazon / Online, and Kosher Store</strong>. You can also add and edit your own items, category titles, and suppliers.
@@ -87,10 +121,10 @@
                     </div>
                 </div>
                 <div class="col-12 col-lg-5">
-                    <label class="form-label">Message / Notes</label>
+                    <label class="form-label">Message for the order</label>
                     <textarea class="form-control" rows="10" placeholder="Add any details for the email…" data-low-stock-message>{{ $list->message }}</textarea>
                     <div class="d-flex gap-2 mt-3">
-                        <button type="button" class="btn btn-success ms-auto" data-low-stock-send>Send Email</button>
+                        <button type="button" class="btn btn-success ms-auto" data-low-stock-send>Send order</button>
                     </div>
                     <div class="text-muted small mt-2">
                         Recipient: {{ config('mail.low_stock_to') ?: ($nursery->owner?->email ?? 'Not configured') }}
@@ -98,6 +132,7 @@
                     <div class="alert alert-success mt-3 d-none" data-low-stock-success></div>
                     <div class="alert alert-danger mt-3 d-none" data-low-stock-fail></div>
                 </div>
+            </div>
             </div>
         </div>
     </div>
@@ -114,7 +149,7 @@
                 <div class="small text-muted mb-2" data-low-stock-catalog-form-title>Add item</div>
                 <div class="row g-2">
                     <div class="col-md-4">
-                    <input type="text" class="form-control" placeholder="e.g. Diapers, Wipes, Milk..." data-low-stock-catalog-name>
+                    <input type="text" class="form-control" placeholder="e.g. Nappies, Wipes, Milk..." data-low-stock-catalog-name>
                     </div>
                     <div class="col-md-3"><input type="text" class="form-control" placeholder="Category title" data-low-stock-catalog-category></div>
                     <div class="col-md-3"><input type="text" class="form-control" placeholder="Supplier (e.g. ASDA)" data-low-stock-catalog-supplier></div>
@@ -165,6 +200,25 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const showStockPanel = (key) => {
+        document.querySelectorAll('[data-stock-panel]').forEach((panel) => panel.classList.toggle('d-none', panel.dataset.stockPanel !== key));
+        document.querySelectorAll('[data-stock-filter]').forEach((button) => {
+            button.classList.toggle('btn-primary', button.dataset.stockFilter === key);
+            button.classList.toggle('btn-outline-primary', button.dataset.stockFilter !== key);
+        });
+    };
+    document.querySelectorAll('[data-stock-filter]').forEach((button) => button.addEventListener('click', () => showStockPanel(button.dataset.stockFilter)));
+    document.querySelectorAll('[data-stock-mark-low]').forEach((button) => button.addEventListener('click', () => {
+        showStockPanel('low');
+        const select = document.querySelector('[data-low-stock-item]');
+        if (select) select.value = button.dataset.stockMarkLow;
+        document.querySelector('[data-low-stock-qty]')?.focus();
+    }));
+    document.querySelector('[data-stock-order]')?.addEventListener('click', () => {
+        showStockPanel('low');
+        document.querySelector('[data-low-stock-send]')?.click();
+    });
+
     const addUrl = @json(route('low-stock.items.store', $list));
     const catalogStoreUrl = @json(route('low-stock.catalog-items.store'));
     const catalogUpdateTemplate = @json(route('low-stock.catalog-items.update', ['catalogItem' => '__ITEM__']));

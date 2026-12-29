@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Behavior Details')
+@section('page_heading', 'Behaviour Details')
 
 @section('content')
 @php
@@ -12,13 +12,13 @@
         'warning' => 'Warning',
         'excellent' => 'Excellent',
     ];
-    $typeLabel = $typeMap[$behavior->behavior_type] ?? ($behavior->behavior_type ?: 'Behavior');
+    $typeLabel = $typeMap[$behavior->behavior_type] ?? ($behavior->behavior_type ?: 'Behaviour');
 @endphp
 
 <div class="section-card">
     <div class="section-header">
         <div>
-            <h2 class="section-title">Behavior</h2>
+            <h2 class="section-title">Behaviour</h2>
             <p class="section-subtitle">{{ $behavior->room?->name ?? 'All rooms' }}</p>
         </div>
     </div>
@@ -42,7 +42,7 @@
     </div>
 
     <div class="mb-3">
-        <strong>Behavior:</strong>
+        <strong>Behaviour:</strong>
         <div class="mt-2">{{ $behavior->note ?: 'N/A' }}</div>
     </div>
 
@@ -71,8 +71,8 @@
             <strong>Photos:</strong>
             <div class="message-preview-grid mt-2">
                 @foreach ($images as $path)
-                    <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                        <img src="{{ asset('public/' . $path) }}" alt="Behavior photo">
+                    <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Behaviour photo">
                     </a>
                 @endforeach
             </div>

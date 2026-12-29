@@ -27,7 +27,7 @@ class WebDashboard
         'medicine' => 'Medication', 'medicine_reminder' => 'Medication', 'vaccine' => 'Vaccine',
         'doctor_visit' => 'Doctor', 'height' => 'Height', 'weight' => 'Weight', 'head_size' => 'Head size',
         'teething' => 'Teething', 'mood' => 'Mood', 'milestone' => 'Milestone', 'document' => 'Document',
-        'incident_report' => 'Incident', 'need' => 'Need', 'behavior' => 'Behavior', 'lesson' => 'Lesson',
+        'incident_report' => 'Incident', 'need' => 'Need', 'behavior' => 'Behaviour', 'lesson' => 'Lesson',
         'observation' => 'Observation', 'name_to_face' => 'Register', 'nursing' => 'Nursing',
         'pumping' => 'Pumping', 'bath' => 'Bath', 'sign' => 'Register',
     ];
@@ -69,7 +69,32 @@ class WebDashboard
             'alerts' => $alerts->map(fn (array $item) => $this->alertPayload($item))->values()->all(),
             'child_status' => $this->childStatus($children, $feed, $reminders, $presentIds, $sleepingIds),
             'room_overview' => $this->roomOverview($rooms, $roomId, $children, $presentIds, $sleepingIds),
-            'compliance_rows' => $this->complianceRows($metrics, $sleepingIds->count(), max($children->count() - $presentIds->count(), 0)),
+            'compliance_rows' => $this->complianceRows($nursery, $date, $roomId, $metrics, $sleepingIds->count(), max($children->count() - $presentIds->count(), 0), $presentIds->count()),
+            // Section 5: 9 quick action groups (each with its types, as the app's quick action keys).
+            'quick_action_groups' => collect(\App\Support\QuickActionGroups::visible($enabled))->map(fn (array $group) => [
+                'key' => $group['key'],
+                'label' => __($group['label']),
+                'icon' => $group['icon'],
+                'types' => collect($group['types'])->map(fn (array $type) => [
+                    'key' => $type['app_key'] ?? $type['key'],
+                    'label' => __($type['label']),
+                ])->values()->all(),
+            ])->values()->all(),
+            // Section 5: "Coming Up" is the next few events.
+            'coming_up' => app(\App\Support\NurseryCalendar::class)
+                ->events($nursery->id, now()->startOfDay(), now()->addDays(60)->endOfDay())
+                ->where('completed', false)
+                ->take(5)
+                ->map(fn ($event) => [
+                    'title' => $event['title'],
+                    'date' => $event['date']->format('d/m/Y'),
+                    'weekday' => $event['date']->format('l'),
+                    'category' => $event['category'] ? str_replace('_', ' ', ucfirst($event['category'])) : null,
+                ])->values()->all(),
+            // Section 5: children marked absent today, with their reason.
+            'absences' => \App\Models\ChildAbsence::where('nursery_id', $nursery->id)->whereDate('absence_date', $date)->get()
+                ->mapWithKeys(fn ($absence) => [(string) $absence->child_id => __($absence->reasonLabel())])->all(),
+            'absence_reasons' => collect(\App\Models\ChildAbsence::REASONS)->map(fn ($label, $key) => ['key' => $key, 'label' => __($label)])->values()->all(),
         ];
     }
 
@@ -221,19 +246,12 @@ class WebDashboard
             ->all();
     }
 
-    /** "Today's Compliance" rows exactly as home.blade.php builds them. */
-    private function complianceRows(array $metrics, int $sleeping, int $absent): array
+    /** "Today's Compliance" rows: the same App\Support\TodayCompliance rows the website shows. */
+    private function complianceRows(Nursery $nursery, string $date, ?int $roomId, array $metrics, int $sleeping, int $absent, int $present): array
     {
-        $medication = (int) ($metrics['medication_due_count'] ?? 0);
-        $incidents = (int) ($metrics['incident_open_count'] ?? 0);
-
-        return [
-            ['key' => 'medication', 'label' => 'Medication Records', 'status' => $medication > 0 ? "{$medication} Due" : 'Complete', 'tone' => $medication > 0 ? 'warning' : 'complete'],
-            ['key' => 'incidents', 'label' => 'Accident / Incident', 'status' => $incidents > 0 ? "{$incidents} Open" : 'Complete', 'tone' => $incidents > 0 ? 'danger' : 'complete'],
-            ['key' => 'sleep', 'label' => 'Sleep Checks', 'status' => $sleeping > 0 ? "{$sleeping} Active" : 'Complete', 'tone' => $sleeping > 0 ? 'neutral' : 'complete'],
-            ['key' => 'registers', 'label' => 'Registers', 'status' => $absent > 0 ? "{$absent} Away" : 'Complete', 'tone' => $absent > 0 ? 'warning' : 'complete'],
-            ['key' => 'risk', 'label' => 'Risk Assessments', 'status' => 'Complete', 'tone' => 'complete'],
-            ['key' => 'safeguarding', 'label' => 'Safeguarding', 'status' => 'Complete', 'tone' => 'complete'],
-        ];
+        return array_map(
+            fn (array $row) => ['key' => $row['key'], 'label' => $row['label'], 'status' => $row['status'], 'tone' => $row['statusTone']],
+            \App\Support\TodayCompliance::rows($nursery, $date, $roomId, $metrics, $sleeping, $absent, $present)
+        );
     }
 }

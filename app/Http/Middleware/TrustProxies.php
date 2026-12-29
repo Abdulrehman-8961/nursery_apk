@@ -12,7 +12,7 @@ class TrustProxies extends Middleware
      *
      * @var array<int, string>|string|null
      */
-    protected $proxies;
+    protected $proxies = '*'; // The live site sits behind the Hostinger CDN (hcdn).
 
     /**
      * The headers that should be used to detect proxies.

@@ -36,8 +36,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($diary->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="diary-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Diary attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="diary-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Diary attachment">
                     </a>
                 @endforeach
             </div>

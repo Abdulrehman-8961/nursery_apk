@@ -187,7 +187,7 @@ class TrackingController extends Controller
                 'detail' => sprintf(
                     'Funding: %s | booking ends: %s | age: %s',
                     $fundingCode !== '' ? $fundingCode : 'Missing',
-                    optional($child->booking_period_to)->format('d M Y') ?: 'Not set',
+                    optional($child->booking_period_to)->format('d/m/Y') ?: 'Not set',
                     $ageMonths === null ? 'DOB missing' : $ageMonths . ' months'
                 ),
                 'status' => $status,
@@ -227,7 +227,7 @@ class TrackingController extends Controller
             $completedReview = $child->progressReviews->first(fn (ChildProgressReview $review) => $review->status !== 'draft');
 
             [$status, $badgeClass] = match (true) {
-                (bool) $completedReview => ['Completed ' . $completedReview->review_date->format('d M Y'), 'bg-success'],
+                (bool) $completedReview => ['Completed ' . $completedReview->review_date->format('d/m/Y'), 'bg-success'],
                 (bool) $latestReview => ['Draft in progress', 'bg-info text-dark'],
                 $ageMonths === null => ['DOB missing', 'bg-secondary'],
                 $ageMonths < 27 => ['Upcoming at 27 months', 'bg-light text-dark border'],

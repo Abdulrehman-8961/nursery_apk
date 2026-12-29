@@ -74,6 +74,89 @@ class NurseryBillingService
         $this->recordPayment($nursery, $details);
     }
 
+    /** Card saved, nothing charged: one month free, then nursery:charge bills the saved card. */
+    public function startTrial(Nursery $nursery, array $customer, array $card): void
+    {
+        $trialEnds = now()->addMonth();
+
+        $nursery->payment_gateway = 'square';
+        $nursery->gateway_customer_id = data_get($customer, 'id', $nursery->gateway_customer_id);
+        $nursery->gateway_payment_method_id = data_get($card, 'id');
+        $nursery->gateway_status = 'trialing';
+        $nursery->current_period_start = now();
+        $nursery->current_period_end = $trialEnds;
+        $nursery->trial_ends_at = $trialEnds;
+        $nursery->trial_available = false;
+        $nursery->trial_canceled_at = null;
+        $nursery->past_due_since = null;
+        $nursery->locked_at = null;
+        $nursery->due_notice_sent_at = null;
+        $nursery->last_payment_method_last4 = data_get($card, 'last_4');
+        $nursery->last_payment_method_brand = data_get($card, 'card_brand');
+        $nursery->save();
+    }
+
+    /** Cancel during the trial: the card is removed and never charged; access lasts until the trial end. */
+    public function cancelTrial(Nursery $nursery, SquarePaymentService $squarePayments): void
+    {
+        if ($nursery->gateway_payment_method_id) {
+            try {
+                $squarePayments->disableCard((string) $nursery->gateway_payment_method_id);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Square card could not be disabled.', [
+                    'nursery_id' => $nursery->id,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $nursery->gateway_payment_method_id = null;
+        $nursery->gateway_status = 'trial_canceled';
+        $nursery->trial_canceled_at = now();
+        $nursery->save();
+    }
+
+    /**
+     * Super Admin "Free until": nothing is charged before $until; after it the saved card is
+     * charged as usual (no saved card: the owner pays on the billing page).
+     */
+    public function setFreeUntil(Nursery $nursery, Carbon $until): void
+    {
+        $nursery->current_period_end = $until;
+        $nursery->current_period_start ??= now();
+
+        if ($nursery->gateway_status === 'trialing') {
+            $nursery->trial_ends_at = $until;
+        } elseif ($nursery->gateway_status !== 'trial_canceled') {
+            $nursery->gateway_status = 'active';
+            $nursery->trial_available = false;
+        }
+
+        $nursery->past_due_since = null;
+        $nursery->locked_at = null;
+        $nursery->due_notice_sent_at = null;
+        $nursery->save();
+    }
+
+    public function pauseBilling(Nursery $nursery): void
+    {
+        $nursery->billing_paused_at = now();
+        $nursery->save();
+    }
+
+    /** Resume: an overdue date moves to today, so the card is charged on the next nightly run. */
+    public function resumeBilling(Nursery $nursery): void
+    {
+        $nursery->billing_paused_at = null;
+
+        if ($nursery->current_period_end && $nursery->current_period_end->isPast()) {
+            $nursery->current_period_end = now();
+            $nursery->locked_at = null;
+        }
+
+        $nursery->save();
+    }
+
     public function recordPayment(Nursery $nursery, array $details): void
     {
         $paymentId = $details['payment_id'] ?? null;

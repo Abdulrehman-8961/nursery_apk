@@ -11,6 +11,11 @@
 |
 */
 
+// Read .env values only from this request's own $_ENV/$_SERVER, never the process-wide environment
+// (putenv/getenv). On thread-safe PHP (Apache on Windows/WAMP) that environment is shared between
+// requests running at the same time, so a request could lose APP_KEY and fail with a 500.
+Illuminate\Support\Env::disablePutenv();
+
 $app = new Illuminate\Foundation\Application(
     $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
 );

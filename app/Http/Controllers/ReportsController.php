@@ -46,7 +46,7 @@ class ReportsController extends Controller
         $recent = collect()
             ->concat(DB::table('messages')->where('nursery_id', $nursery->id)->when($selectedRoomId, fn ($q) => $q->where('room_id', $selectedRoomId))->orderByDesc('created_at')->limit(5)->get()->map(fn ($m) => ['type' => 'Message', 'time' => $m->created_at, 'id' => $m->id]))
             ->concat(DB::table('bottles')->where('nursery_id', $nursery->id)->when($selectedRoomId, fn ($q) => $q->where('room_id', $selectedRoomId))->orderByDesc('created_at')->limit(5)->get()->map(fn ($m) => ['type' => 'Bottle', 'time' => $m->created_at, 'id' => $m->id]))
-            ->concat(DB::table('diapers')->where('nursery_id', $nursery->id)->when($selectedRoomId, fn ($q) => $q->where('room_id', $selectedRoomId))->orderByDesc('created_at')->limit(5)->get()->map(fn ($m) => ['type' => 'Diaper', 'time' => $m->created_at, 'id' => $m->id]))
+            ->concat(DB::table('diapers')->where('nursery_id', $nursery->id)->when($selectedRoomId, fn ($q) => $q->where('room_id', $selectedRoomId))->orderByDesc('created_at')->limit(5)->get()->map(fn ($m) => ['type' => 'Nappy', 'time' => $m->created_at, 'id' => $m->id]))
             ->sortByDesc(fn ($row) => $row['time'])
             ->take(10)
             ->values();
@@ -199,7 +199,7 @@ class ReportsController extends Controller
         $rows = $base->offset($start)->limit($length)->get();
 
         $data = $rows->map(function ($row) {
-            $time = $row->signed_at ? \Illuminate\Support\Carbon::parse($row->signed_at)->format('M d, Y g:i A') : '-';
+            $time = $row->signed_at ? \Illuminate\Support\Carbon::parse($row->signed_at)->format('d/m/Y g:i A') : '-';
             $typeLabel = $row->sign_type === 'sign_in' ? 'Sign in' : ($row->sign_type === 'sign_out' ? 'Sign out' : ($row->sign_type ?? '-'));
             $typeBadgeClass = match ($row->sign_type) {
                 'sign_in' => 'bg-success',
@@ -584,7 +584,7 @@ class ReportsController extends Controller
         return [
             'messages' => ['label' => 'Messages', 'table' => 'messages', 'time_column' => 'created_at'],
             'bottles' => ['label' => 'Bottles', 'table' => 'bottles', 'time_column' => 'created_at'],
-            'diapers' => ['label' => 'Diapers', 'table' => 'diapers', 'time_column' => 'created_at'],
+            'diapers' => ['label' => 'Nappies', 'table' => 'diapers', 'time_column' => 'created_at'],
             'sleeps' => ['label' => 'Sleep', 'table' => 'sleeps', 'time_column' => 'created_at'],
             'activities' => ['label' => 'Activity', 'table' => 'activities', 'time_column' => 'created_at'],
             'incident_reports' => ['label' => 'Incident Reports', 'table' => 'incident_reports', 'time_column' => 'created_at'],

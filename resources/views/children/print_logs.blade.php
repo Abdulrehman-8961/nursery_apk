@@ -281,7 +281,7 @@
             'nursery' => $nursery,
             'mode' => 'web',
             'title' => 'Daily Child Log',
-            'meta' => $today->format('d M Y'),
+            'meta' => $today->format('d/m/Y'),
         ])
 
         <section class="document-title">
@@ -290,7 +290,7 @@
                 <div class="subtitle">A short parent copy of today's nursery activity.</div>
             </div>
             <div class="generated">
-                Generated {{ $generatedAt->format('d M Y, g:i A') }}<br>
+                Generated {{ $generatedAt->format('d/m/Y g:i A') }}<br>
                 {{ $timezone }}
             </div>
         </section>
@@ -298,7 +298,7 @@
         <section class="info-grid" aria-label="Child log information">
             <div class="info-box">
                 <span class="info-label">Date</span>
-                <span class="info-value">{{ $today->format('d M Y') }}</span>
+                <span class="info-value">{{ $today->format('d/m/Y') }}</span>
             </div>
             <div class="info-box">
                 <span class="info-label">Child</span>

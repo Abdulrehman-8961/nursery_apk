@@ -32,9 +32,10 @@ class RiskCheckRequest extends ApiRequest
         return [
             'item_id' => $item,
             'week_start_date' => ['required', 'date_format:Y-m-d'],
-            'day' => ['required', 'in:mon,tue,wed,thu,fri'],
-            'checked' => ['required', 'boolean'],
-            'action_taken' => ['nullable', 'string', 'max:2000'],
+            // Like the website: a day tick, an "Action Taken" note, or both.
+            'day' => ['nullable', 'in:mon,tue,wed,thu,fri'],
+            'checked' => ['nullable', 'required_with:day', 'boolean'],
+            'action_taken' => ['nullable', 'string', 'max:5000'],
         ];
     }
 }

@@ -37,13 +37,16 @@ class ResourceTest extends TestCase
 
         $home = $this->getJson('/api/v1/home')
             ->assertOk()
-            ->assertJsonPath('data.top_metrics.staff_count', 1)
-            ->assertJsonPath('data.top_metrics.ratio_label', '1:1')
+            // Section 5: the ratio counts staff signed in now and children present; nobody is in yet.
+            ->assertJsonPath('data.top_metrics.staff_count', 0)
+            ->assertJsonPath('data.top_metrics.ratio_label', 'No staff')
             ->assertJsonPath('data.top_metrics.ratio_status', 'Good')
+            ->assertJsonPath('data.top_metrics.ratio_problem', null)
             ->assertJsonPath('data.room_overview.0.staff', 1)
             ->assertJsonPath('data.room_overview.0.ratio_issue', false)
             ->assertJsonPath('data.compliance_rows.3.label', 'Registers')
-            ->assertJsonPath('data.compliance_rows.3.status', '1 Away')
+            // Nobody signed in yet: the register says so instead of counting everyone as away.
+            ->assertJsonPath('data.compliance_rows.3.status', \App\Support\TodayCompliance::NOTHING)
             ->assertJsonPath('data.children.0.status', 'absent')
             ->assertJsonPath('data.children.0.last_action.label', 'No update')
             ->json('data');
@@ -176,5 +179,56 @@ class ResourceTest extends TestCase
             ->assertJsonPath('data.pagination.total', 0);
 
         $this->getJson('/api/v1/compliance/unknown')->assertNotFound();
+    }
+
+    public function test_compliance_lists_have_the_websites_filters()
+    {
+        foreach (['2026-01-10', '2026-03-10'] as $date) {
+            \App\Models\FireDrill::forceCreate(['nursery_id' => $this->nursery->id, 'recorded_by' => $this->owner->id, 'drill_date' => $date]);
+        }
+        foreach (['daily', 'weekly'] as $frequency) {
+            \App\Models\ComplianceRiskAssessment::forceCreate(['nursery_id' => $this->nursery->id, 'frequency' => $frequency, 'template_key' => $frequency, 'title' => ucfirst($frequency), 'assessed_on' => '2026-02-01', 'status' => 'draft']);
+        }
+
+        $this->getJson('/api/v1/compliance/fire-drills?from=2026-02-01&to=2026-04-01')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1);
+        $this->getJson('/api/v1/compliance/risk-assessments?frequency=weekly')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.frequency', 'weekly');
+        foreach (['2020-01-01' => 'Overdue policy', '2099-01-01' => 'Future policy'] as $review => $title) {
+            \App\Models\CompliancePolicy::forceCreate([
+                'nursery_id' => $this->nursery->id, 'category' => 'safeguarding', 'title' => $title, 'slug' => \Illuminate\Support\Str::slug($title),
+                'content' => ['text' => 'Text'], 'version' => '1.0', 'effective_date' => '2019-01-01', 'next_review_at' => $review,
+                'status' => 'current', 'is_applicable' => true,
+            ]);
+        }
+        $this->getJson('/api/v1/compliance/policies?due=1')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.title', 'Overdue policy');
+        $this->getJson('/api/v1/compliance/incident-forms?record_type=accident')->assertOk();
+        $this->getJson('/api/v1/compliance/incident-forms?record_type=nope')->assertStatus(422);
+    }
+
+    public function test_children_list_filters_contacts_not_receiving_text_messages()
+    {
+        Child::forceCreate([
+            'nursery_id' => $this->nursery->id,
+            'room_id' => $this->room->id,
+            'name' => 'Opted Out',
+            'parent_phone' => '07000000000',
+            'parent_receives_text_messages' => false,
+        ]);
+        $this->child->forceFill(['parent_phone' => '07000000001', 'parent_receives_text_messages' => true])->save();
+
+        $this->getJson('/api/v1/children?text_message_status=opted_out')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.name', 'Opted Out');
+        $this->getJson('/api/v1/children?text_message_status=all')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 2);
     }
 }

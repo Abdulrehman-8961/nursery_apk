@@ -4,6 +4,9 @@
 
 @section('content')
 <div class="container">
+    @if (auth()->user()?->role === 'nursery')
+        @include('parent_fees._nav')
+    @endif
     <div class="section-card mb-3">
         <div class="section-header align-items-start">
             <div>
@@ -36,7 +39,6 @@
                 <h2 class="section-title">Funding code finance checks</h2>
                 <p class="section-subtitle mb-0">{{ $endingSoon }} funding code{{ $endingSoon === 1 ? '' : 's' }} expiring in the next 45 days; reminders are linked to Calendar.</p>
             </div>
-            <a class="btn btn-outline-secondary btn-sm" href="{{ route('finance.index') }}">Overview</a>
         </div>
 
         @if ($rows->isEmpty())

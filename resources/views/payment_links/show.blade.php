@@ -46,11 +46,11 @@
 
             @if ($isExpired)
                 <div class="alert alert-danger">
-                    This payment link expired on {{ optional($paymentLink->valid_until)->format('M d, Y') }}.
+                    This payment link expired on {{ optional($paymentLink->valid_until)->format('d/m/Y') }}.
                 </div>
             @else
                 <div class="alert alert-info">
-                    This page is active until {{ optional($paymentLink->valid_until)->format('M d, Y') }}.
+                    This page is active until {{ optional($paymentLink->valid_until)->format('d/m/Y') }}.
                 </div>
             @endif
 

@@ -61,12 +61,17 @@ class StaffRecordsController extends ApiController
 
     public function contract(User $staff)
     {
-        $data = $this->employmentView('contract', $staff);
+        // The owner, or the staff member on their own agreement (as on the website).
+        $data = $this->employmentView('contract', $staff, true);
+        $self = (bool) ($data['selfService'] ?? false);
 
         return ApiResponse::success([
             'staff' => ['id' => $staff->id, 'name' => $staff->name],
             'contract' => $this->contractPayload($data['contract']),
             'working_days' => StaffContract::WORKING_DAYS,
+            // Staff fill in only these fields and cannot complete the agreement.
+            'self_service' => $self,
+            'editable_fields' => $self ? StaffEmploymentController::EMPLOYEE_CONTRACT_FIELDS : null,
         ]);
     }
 
@@ -98,9 +103,11 @@ class StaffRecordsController extends ApiController
         return $this->references($staff->fresh());
     }
 
-    private function employmentView(string $method, User $staff): array
+    private function employmentView(string $method, User $staff, bool $allowSelf = false): array
     {
-        abort_unless(request()->user()->role === 'nursery', 403, 'Only the nursery owner can open staff employment records.');
+        $user = request()->user();
+        $self = $allowSelf && $user->role === 'staff' && (int) $user->id === (int) $staff->id;
+        abort_unless($user->role === 'nursery' || $self, 403, 'Only the nursery owner can open staff employment records.');
         abort_unless($staff->role === 'staff' && (int) $staff->nursery_id === $this->nursery()->id, 404);
 
         return $this->forwarder()->viewData(StaffEmploymentController::class, $method, [], [$staff]) ?? abort(404);

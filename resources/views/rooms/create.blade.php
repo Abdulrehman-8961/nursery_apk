@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Rooms Setup')
+@section('page_heading', 'Rooms')
 
 @section('content')
 <div class="container">
     <div class="page-hero">
         <div class="page-hero-main">
-            <span class="hero-tag">Rooms setup</span>
-            <h1 class="page-title">Add rooms for {{ $nursery->name }}</h1>
+            <span class="hero-tag">Rooms</span>
+            <h1 class="page-title">Rooms</h1>
             <p class="page-subtitle">Create the rooms or classes that children belong to.</p>
         </div>
     </div>
@@ -16,6 +16,9 @@
             @if (session('status'))
                 <div class="alert alert-success">{{ session('status') }}</div>
             @endif
+            @error('room')
+                <div class="alert alert-danger">{{ $message }}</div>
+            @enderror
 
             <div class="row g-4">
                 <div class="col-12">
@@ -30,7 +33,7 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Name of room</label>
-                                    <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" required>
+                                    <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" required minlength="2" maxlength="60" placeholder="e.g. Baby Room">
                                     @error('name')
                                         <span class="invalid-feedback">{{ $message }}</span>
                                     @enderror
@@ -81,7 +84,7 @@
                         <span class="text-muted small">Create your first room to get started.</span>
                     </div>
                 @else
-                    <div class="room-list" id="roomList" data-room-edit-base="{{ url('/rooms') }}" data-child-create-base="{{ route('children.create') }}">
+                    <div class="room-list" id="roomList" data-room-edit-base="{{ url('/rooms') }}" data-child-create-base="{{ route('children.create') }}" data-can-delete="{{ auth()->user()?->role === 'nursery' ? '1' : '0' }}">
                         @foreach ($nursery->rooms as $room)
                             <div class="room-item">
                                 <div>
@@ -92,6 +95,20 @@
                                     <span class="room-capacity">{{ $room->capacity ? $room->capacity . ' children' : 'Capacity open' }}</span>
                                     <a class="room-edit" href="{{ route('rooms.edit', $room) }}">Edit</a>
                                     <button class="room-add-child" type="button" data-room-id="{{ $room->id }}">Add child</button>
+                                    @if (auth()->user()?->role === 'nursery')
+                                        {{-- Deleting is blocked while children are in the room. --}}
+                                        @if ($room->children_count > 0)
+                                            <button class="room-delete" type="button" disabled
+                                                title="Move the {{ $room->children_count }} {{ \Illuminate\Support\Str::plural('child', $room->children_count) }} to another room first">Delete</button>
+                                        @else
+                                            <form method="POST" action="{{ route('rooms.destroy', $room) }}" class="d-inline"
+                                                onsubmit="return confirm('Delete {{ addslashes($room->name) }}? This cannot be undone.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="room-delete" type="submit">Delete</button>
+                                            </form>
+                                        @endif
+                                    @endif
                                 </div>
                             </div>
                         @endforeach
@@ -176,6 +193,13 @@
                                     <span class="room-capacity">${capacity}</span>
                                     <a class="room-edit" href="${editBase}/${room.id}/edit">Edit</a>
                                     <button class="room-add-child" type="button" data-room-id="${room.id}">Add child</button>
+                                    ${roomList?.dataset.canDelete === '1' ? `
+                                    <form method="POST" action="${editBase}/${room.id}" class="d-inline"
+                                        onsubmit="return confirm('Delete this room? This cannot be undone.');">
+                                        <input type="hidden" name="_token" value="${token}">
+                                        <input type="hidden" name="_method" value="DELETE">
+                                        <button class="room-delete" type="submit">Delete</button>
+                                    </form>` : ''}
                                 </div>
                             </div>
                         `;
@@ -236,9 +260,10 @@
                                 list.id = 'roomList';
                                 list.dataset.roomEditBase = '{{ url('/rooms') }}';
                                 list.dataset.childCreateBase = '{{ route('children.create') }}';
-                                list.insertAdjacentHTML('beforeend', roomItemHtml(data.room));
+                                list.dataset.canDelete = '{{ auth()->user()?->role === 'nursery' ? '1' : '0' }}';
                                 document.querySelector('.section-card.mt-4')?.appendChild(list);
                                 roomList = list;
+                                list.insertAdjacentHTML('beforeend', roomItemHtml(data.room));
                             } else {
                                 roomList.insertAdjacentHTML('beforeend', roomItemHtml(data.room));
                             }

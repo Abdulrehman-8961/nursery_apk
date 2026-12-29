@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\ChildProgressReview;
 use App\Models\User;
@@ -15,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class ChildProgressReviewController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware(['auth', 'verified', 'nursery.subscription']);
@@ -41,6 +45,10 @@ class ChildProgressReviewController extends Controller
             'photo_path' => $photoPath,
         ]));
 
+        if ($request->input('after_save') === 'print') {
+            return $this->savedThenPrint($review);
+        }
+
         return redirect()->route($review->review_type === '27_month' ? 'tracking.27-month-check' : 'tracking.termly-tracking')->with('status', $review->status === 'draft' ? 'Review draft saved.' : 'Progress review completed.');
     }
 
@@ -62,6 +70,10 @@ class ChildProgressReviewController extends Controller
         $photoPath = $this->storePhoto($request, $review, $nursery->id);
         $review->update(array_merge($validated, ['photo_path' => $photoPath]));
 
+        if ($request->input('after_save') === 'print') {
+            return $this->savedThenPrint($review);
+        }
+
         return redirect()->route($review->review_type === '27_month' ? 'tracking.27-month-check' : 'tracking.termly-tracking')->with('status', $review->status === 'draft' ? 'Review draft updated.' : 'Progress review completed.');
     }
 
@@ -74,6 +86,16 @@ class ChildProgressReviewController extends Controller
         $review->delete();
 
         return redirect()->route($route)->with('status', 'Progress review removed.');
+    }
+
+    /**
+     * "Save & Print PDF": open the saved review again and start the PDF download there.
+     */
+    private function savedThenPrint(ChildProgressReview $review)
+    {
+        return redirect()->route('tracking.reviews.edit', $review)
+            ->with('status', 'Review saved. Your PDF is downloading.')
+            ->with('print_review_url', route('tracking.reviews.download', $review));
     }
 
     public function download(ChildProgressReview $review)
@@ -215,19 +237,14 @@ class ChildProgressReviewController extends Controller
         }
         if ($request->hasFile('review_photo')) {
             $this->deletePhoto($path);
-            $directory = 'uploads/progress-reviews/' . $nurseryId;
-            File::ensureDirectoryExists(public_path($directory));
-            $upload = $request->file('review_photo');
-            $filename = Str::uuid() . '.' . strtolower($upload->getClientOriginalExtension());
-            $upload->move(public_path($directory), $filename);
-            $path = $directory . '/' . $filename;
+            $path = Uploads::store($request->file('review_photo'), 'progress-reviews/' . $nurseryId);
         }
         return $path;
     }
 
     private function deletePhoto(?string $path): void
     {
-        if ($path && is_file(public_path($path))) @unlink(public_path($path));
+        $this->deleteUpload($path);
     }
 
     private function formData($nursery, $children, $child, $review, string $type): array

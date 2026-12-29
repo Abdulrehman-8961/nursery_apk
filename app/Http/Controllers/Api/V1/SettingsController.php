@@ -23,7 +23,7 @@ class SettingsController extends ApiController
 
     private const LABEL_ACTIONS = [
         'bottle' => 'Bottle', 'activity' => 'Activity', 'solid' => 'Solid', 'mood' => 'Mood', 'milestone' => 'Milestone',
-        'health' => 'Health', 'cup' => 'Cup', 'bath' => 'Bath', 'need' => 'Need', 'behavior' => 'Behavior',
+        'health' => 'Health', 'cup' => 'Cup', 'bath' => 'Bath', 'need' => 'Need', 'behavior' => 'Behaviour',
     ];
 
     private const PRINT_SECTIONS = [
@@ -48,35 +48,45 @@ class SettingsController extends ApiController
     {
         $data = $this->forwarder()->viewData(HomeController::class, 'customize') ?? abort(404);
         $customizations = $data['customizations'];
+        // As on the website page: "All rooms" (id 0) is the dashboard with no room selected,
+        // and a room without its own setting uses it. An empty list means all switched off.
+        $allRoomsEnabled = $customizations->get('all')?->enabled_actions ?? $data['defaultKeys'];
+        $cards = collect([['id' => self::ALL_ROOMS_ID, 'key' => 'all', 'name' => 'All rooms']])
+            ->concat(collect($data['rooms'])->map(fn ($room) => ['id' => $room->id, 'key' => (string) $room->id, 'name' => $room->name]));
 
         return ApiResponse::success([
-            'actions' => collect($data['actions'])->map(fn ($action) => ['key' => $action['key'], 'label' => $action['label']])->values(),
-            'rooms' => collect($data['rooms'])->map(fn ($room) => [
-                'id' => $room->id,
-                'name' => $room->name,
-                'enabled' => array_values($customizations->get((string) $room->id)?->enabled_actions ?? $data['defaultKeys']),
+            // "medical" is only a group on the dashboard; the website page hides it too.
+            'actions' => collect($data['actions'])->reject(fn ($action) => $action['key'] === 'medical')
+                ->map(fn ($action) => ['key' => $action['key'], 'label' => $action['label']])->values(),
+            'rooms' => $cards->map(fn (array $card) => [
+                'id' => $card['id'],
+                'name' => $card['name'],
+                'enabled' => array_values($customizations->get($card['key'])?->enabled_actions ?? $allRoomsEnabled),
             ])->values(),
         ]);
     }
 
+    /** Room id the app sends for the "All rooms" setting. */
+    private const ALL_ROOMS_ID = 0;
+
     /**
-     * Body: room_id, enabled (action keys), copy_to_all_rooms (bool).
+     * Body: room_id (0 = All rooms), enabled (action keys), copy_to_all_rooms (bool).
      */
     public function saveHomeActions(Request $request)
     {
         $validated = $request->validate([
-            'room_id' => ['required', 'integer'],
+            'room_id' => ['required', 'integer', 'min:0'],
             'enabled' => ['present', 'array'],
             'enabled.*' => ['string'],
             'copy_to_all_rooms' => ['nullable', 'boolean'],
         ]);
-        $roomId = (int) $validated['room_id'];
+        $roomKey = (int) $validated['room_id'] === self::ALL_ROOMS_ID ? 'all' : (int) $validated['room_id'];
 
         $this->forwarder()->call(HomeController::class, 'saveCustomize', [
-            'rooms' => [$roomId => ['present' => '1', 'enabled' => $validated['enabled']]],
+            'rooms' => [$roomKey => ['present' => '1', 'enabled' => $validated['enabled']]],
         ]);
         if (!empty($validated['copy_to_all_rooms'])) {
-            $this->forwarder()->call(HomeController::class, 'copyCustomize', ['source_room_id' => $roomId, 'enabled' => $validated['enabled']]);
+            $this->forwarder()->call(HomeController::class, 'copyCustomize', ['source_room_id' => $roomKey, 'enabled' => $validated['enabled']]);
         }
 
         return $this->homeActions()->setStatusCode(200);
@@ -181,13 +191,13 @@ class SettingsController extends ApiController
                 'columns' => ['Name', 'Email', 'Rooms', 'DBS expiry', 'Training expiry'],
                 'rows' => collect($data['staff'])->map(fn ($member) => [
                     $member->name, $member->email, $member->rooms->pluck('name')->implode(', ') ?: '—',
-                    optional($member->dbs_expiry_date)->format('d M Y') ?: '—', optional($member->training_certificate_expiry_date)->format('d M Y') ?: '—',
+                    optional($member->dbs_expiry_date)->format('d/m/Y') ?: '—', optional($member->training_certificate_expiry_date)->format('d/m/Y') ?: '—',
                 ])->values()->all(),
             ],
             'child_details' => [
                 'columns' => ['Name', 'Room', 'Date of birth', 'Parent / guardian', 'Funding code'],
                 'rows' => $children->map(fn ($child) => [
-                    $child->name, $child->room?->name ?? 'Unassigned', optional($child->date_of_birth)->format('d M Y') ?: '—',
+                    $child->name, $child->room?->name ?? 'Unassigned', optional($child->date_of_birth)->format('d/m/Y') ?: '—',
                     $parent($child), data_get($child->about_child_details, 'funding_code') ?: '—',
                 ])->values()->all(),
             ],
@@ -200,7 +210,7 @@ class SettingsController extends ApiController
 
                     return [
                         $child->name, $child->room?->name ?? 'Unassigned', $selected ?: 'No permissions recorded',
-                        trim((data_get($permissions, 'signed_by') ?: 'Unsigned') . ($signedAt ? ' · ' . \Carbon\Carbon::parse($signedAt)->format('d M Y') : '')),
+                        trim((data_get($permissions, 'signed_by') ?: 'Unsigned') . ($signedAt ? ' · ' . \Carbon\Carbon::parse($signedAt)->format('d/m/Y') : '')),
                         data_get($permissions, 'notes') ?: '—',
                     ];
                 })->values()->all(),
@@ -239,6 +249,21 @@ class SettingsController extends ApiController
 
     // ---------- Billing (owner) ----------
 
+    /** As the website's "Cancel trial": the saved card is removed and never charged. */
+    public function cancelTrial()
+    {
+        $nursery = $this->nursery();
+
+        if (!$nursery->isOnTrial()) {
+            return ApiResponse::error('There is no active free trial to cancel.', 409);
+        }
+
+        app(\App\Services\NurseryBillingService::class)
+            ->cancelTrial($nursery, app(\App\Services\SquarePaymentService::class));
+
+        return $this->billing();
+    }
+
     public function billing()
     {
         $nursery = $this->nursery();
@@ -252,7 +277,23 @@ class SettingsController extends ApiController
             'monthly_amount' => $nursery->billing_monthly_amount,
             'currency' => $nursery->billing_currency,
             'current_period_end' => optional($nursery->current_period_end)->toIso8601String(),
-            'checkout_url' => route('billing.subscribe'),
+            // As the website's billing page: the plan price (pence, defaulting like the page),
+            // whether the pay form shows, and the past-due grace end.
+            'plan_amount' => (int) ($nursery->billing_monthly_amount ?? config('services.square.amount', 5000)),
+            'plan_currency' => strtoupper((string) ($nursery->billing_currency ?? config('services.square.currency', 'gbp'))),
+            'subscription_active' => $nursery->isSubscriptionActive(),
+            'show_pay_form' => !$nursery->isBillingPaused()
+                && (!$nursery->isSubscriptionActive() || in_array($nursery->gateway_status, ['past_due', 'trial_canceled'], true)),
+            'paused' => $nursery->isBillingPaused(),
+            // One month free trial (new nurseries): card saved on the website billing page, charged after.
+            'can_start_trial' => $nursery->canStartTrial(),
+            'on_trial' => $nursery->isOnTrial(),
+            'trial_canceled' => $nursery->isTrialCanceled(),
+            'trial_ends_at' => optional($nursery->trial_ends_at)->toIso8601String(),
+            'grace_ends_at' => optional($nursery->subscriptionGraceEndsAt())->toIso8601String(),
+            'nursery_name' => $nursery->name,
+            // Signed link that signs the owner in on the website's billing page (15 minutes).
+            'checkout_url' => \Illuminate\Support\Facades\URL::temporarySignedRoute('billing.app-checkout', now()->addMinutes(15), ['user' => request()->user()->id]),
             'payments' => $payments->map(fn ($payment) => [
                 'id' => $payment->id,
                 'amount' => $payment->amount,

@@ -40,6 +40,10 @@ class RegisterController extends Controller
     public function __construct()
     {
         $this->middleware('guest');
+        // Spam / bots: honeypot + Turnstile (App\Http\Middleware\BotCheck), checked before anything else.
+        $this->middleware('bot.check:register')->only('register');
+        // Spam sign-ups: at most 3 new accounts per hour per IP (App\Http\Middleware\LimitSignups).
+        $this->middleware('signup.limit')->only('register');
     }
 
     public function showRegistrationForm(Request $request)
@@ -65,8 +69,8 @@ class RegisterController extends Controller
     protected function validator(array $data)
     {
         $validator = Validator::make($data, [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'name' => ['required', 'string', 'max:60', \App\Support\SpamName::rule()],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users', \App\Support\DisposableEmail::rule()],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'payment_link_token' => ['nullable', 'string'],
         ]);

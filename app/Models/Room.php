@@ -27,6 +27,12 @@ class Room extends Model
         'notes',
     ];
 
+    /** Section 7: tidy the room name when saved ("  baby   room " -> "Baby Room"). */
+    public function setNameAttribute($value): void
+    {
+        $this->attributes['name'] = \App\Support\PersonName::tidy($value);
+    }
+
     protected $casts = [
         'is_visible' => 'boolean',
     ];

@@ -51,7 +51,7 @@
                                     <a href="{{ $publicUrl }}" target="_blank" class="small text-break">{{ $publicUrl }}</a>
                                 </td>
                                 <td>{{ $amountValue }} {{ $currencyCode }}</td>
-                                <td>{{ optional($paymentLink->valid_until)->format('M d, Y') ?? '-' }}</td>
+                                <td>{{ optional($paymentLink->valid_until)->format('d/m/Y') ?? '-' }}</td>
                                 <td>
                                     <span class="badge {{ $isExpired ? 'bg-danger' : 'bg-success' }}">
                                         {{ $isExpired ? 'Expired' : 'Active' }}

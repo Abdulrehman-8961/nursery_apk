@@ -13,7 +13,7 @@
             <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
                 <a class="btn btn-primary btn-sm" href="{{ route('lesson-plans.create') }}">Add Folder</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('curriculum.areas') }}">7 Areas</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('curriculum.index') }}">Curriculum Overview</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ route('curriculum.areas') }}">7 Areas of Learning</a>
             </div>
         </div>
 

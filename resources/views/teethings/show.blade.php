@@ -31,8 +31,8 @@
                 <div class="mt-2">
                     <div class="message-attachment-grid mt-2">
                         @foreach ($teething->image_paths as $path)
-                            <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="teething-attachments">
-                                <img src="{{ asset('public/' . $path) }}" alt="Teething photo">
+                            <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="teething-attachments">
+                                <img src="{{ \App\Support\Uploads::url($path) }}" alt="Teething photo">
                             </a>
                         @endforeach
                     </div>

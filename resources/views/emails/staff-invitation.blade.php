@@ -6,7 +6,7 @@
 </head>
 <body style="font-family: Arial, sans-serif; line-height: 1.5; color: #1f2a37;">
     @php
-        $logoUrl = !empty($invitation?->nursery?->logo_path) ? asset('public/' . $invitation->nursery->logo_path) : null;
+        $logoUrl = !empty($invitation?->nursery?->logo_path) ? \App\Support\Uploads::url($invitation->nursery->logo_path) : null;
     @endphp
 
     @if ($logoUrl)

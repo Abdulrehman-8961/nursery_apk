@@ -87,6 +87,13 @@ class MobileController extends Controller
             ]);
         }
 
+        // Section 8: this older login cannot ask for the two-step login code.
+        if ($user->hasTwoFactorEnabled()) {
+            throw ValidationException::withMessages([
+                'email' => ['Two-step login is on for this account. Please update the NurseryFlow app to sign in.'],
+            ]);
+        }
+
         $token = $user->createToken($validated['device_name'] ?? 'NurseryFlow Mobile')->plainTextToken;
 
         return response()->json([
@@ -268,7 +275,7 @@ class MobileController extends Controller
         $nursery = $this->requireNursery($request->user());
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => \App\Support\RoomName::rules($nursery->id),
             'capacity' => ['nullable', 'integer', 'min:0'],
             'age_group' => ['nullable', 'string', 'max:255'],
             'short_description' => ['nullable', 'string', 'max:1000'],
@@ -286,7 +293,7 @@ class MobileController extends Controller
         $this->abortUnlessSameNursery($room, $nursery->id);
 
         $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => ['sometimes', ...\App\Support\RoomName::rules($nursery->id, $room->id)],
             'capacity' => ['nullable', 'integer', 'min:0'],
             'age_group' => ['nullable', 'string', 'max:255'],
             'short_description' => ['nullable', 'string', 'max:1000'],
@@ -929,7 +936,9 @@ class MobileController extends Controller
                 $this->mobileLink('Children Logs', 'Open child activity logs.', 'info', 'child-logs'),
             ],
             'staff' => array_values(array_filter([
-                $canManageNursery ? $this->mobileLink('Staff Profiles', 'Invite and edit staff profiles.', 'native', 'staff') : null,
+                $canManageNursery
+                    ? $this->mobileLink('Staff Profiles', 'Invite and edit staff profiles.', 'native', 'staff')
+                    : $this->mobileLink('My Profile', 'Fill in your own staff details.', 'native', 'my-profile'),
                 $this->mobileLink('Sign In / Out', 'Daily staff attendance register.', 'info', 'staff-sign-in-out'),
                 $this->mobileLink('Key Children', 'Room-linked child access.', 'info', 'staff-key-children'),
             ])),
@@ -976,12 +985,10 @@ class MobileController extends Controller
                 $this->mobileLink('Export Stock Report', 'Export current list as CSV or PDF.', 'info', 'export-stock-report'),
                 $this->mobileLink('Orders', 'Sent low stock lists.', 'native', 'low_stock'),
             ],
-            'finance' => array_values(array_filter([
-                $canManageNursery ? $this->mobileLink('Billing', 'Nursery billing subscription.', 'native', 'finance') : null,
-                $canManageNursery ? $this->mobileLink('Parent Payments', 'Payment history and invoices.', 'native', 'finance') : null,
-                $canManageNursery ? $this->mobileLink('Invoices', 'Invoice list and payment receipts.', 'native', 'finance') : null,
+            // The NurseryFlow subscription moved to Settings > My subscription.
+            'finance' => [
                 $this->mobileLink('Finance Funding Codes', 'Finance view of child funding code checks.', 'info', 'finance-funding-codes'),
-            ])),
+            ],
             'reports' => [
                 $this->mobileLink('Attendance Reports', 'Attendance filters and sign in/out data.', 'logs', 'attendance'),
                 $this->mobileLink('Child Reports', 'Export child activity evidence.', 'info', 'child-reports'),
@@ -989,13 +996,14 @@ class MobileController extends Controller
                 $this->mobileLink('Incident Reports', 'Incident evidence, filters, and exports.', 'logs', 'incident-reports'),
                 $this->mobileLink('Medical Events', 'Medication, vaccines, health and medical events.', 'info', 'medical-events'),
             ],
-            'settings' => [
+            'settings' => array_values(array_filter([
                 $this->mobileLink('Rooms', 'Create and manage rooms.', 'native', 'rooms'),
                 $canManageNursery ? $this->mobileLink('Nursery Setup', 'Nursery setup and configuration.', 'native', 'rooms') : $this->mobileLink('Nursery Setup', 'Nursery setup and configuration.', 'info', 'nursery-setup'),
-                $this->mobileLink('Customize Home', 'Dashboard quick action visibility.', 'info', 'customize-home'),
-                $this->mobileLink('Customize Labels', 'Change labels used in the app.', 'info', 'customize-labels'),
+                $this->mobileLink('Home layout', 'Dashboard quick action visibility.', 'info', 'customize-home'),
+                $this->mobileLink('Labels', 'Change labels used in the app.', 'info', 'customize-labels'),
                 $this->mobileLink('Print Templates', 'Choose printable staff and child fields.', 'info', 'print-templates'),
-            ],
+                $canManageNursery ? $this->mobileLink('My subscription', 'Your NurseryFlow plan, payments and invoices.', 'native', 'billing') : null,
+            ])),
             default => abort(404),
         };
     }
@@ -1235,7 +1243,7 @@ class MobileController extends Controller
                 $this->mobilePageItem('Staff profiles', 'Open staff profiles.', 'staff', 'native', 'staff'),
                 $this->mobilePageItem('Sign In / Out', 'Open staff attendance page.', 'staff', 'info', 'staff-sign-in-out'),
             ]),
-            'medical-events' => $this->mobilePage('Medical Events', 'Medication, vaccines, health events, temperatures, and doctor visits.', 'health', [
+            'medical-events' => $this->mobilePage('Medical Events', 'Medication, vaccines, health events, temperatures, and GP visits.', 'health', [
                 $this->mobilePageItem('Medicines', 'Open medicine records.', 'medicine', 'logs', 'medicines'),
                 $this->mobilePageItem('Vaccines', 'Open vaccine records.', 'vaccine', 'logs', 'vaccines'),
                 $this->mobilePageItem('Health', 'Open health records.', 'health', 'logs', 'healths'),
@@ -1248,29 +1256,29 @@ class MobileController extends Controller
                 $this->mobilePageItem('Messages', 'Open daily communication records.', 'message', 'logs', 'diaries'),
                 $this->mobilePageItem('Ofsted Parent Feedback', 'Open parent feedback evidence.', 'message', 'info', 'ofsted-parent-feedback'),
             ]),
-            'billing' => $this->mobilePage('Billing', 'Nursery billing subscription and checkout details.', 'finance', [
+            'billing' => $this->mobilePage('My subscription', 'Your NurseryFlow plan, payments and invoices.', 'finance', [
                 $this->mobilePageItem('Finance Overview', 'Open finance summary.', 'finance', 'native', 'finance'),
                 $this->mobilePageItem('Invoices', 'Review payment invoices.', 'finance', 'info', 'invoices'),
             ]),
-            'parent-payments' => $this->mobilePage('Parent Payments', 'Payment history and parent payment records.', 'finance', [
+            'parent-payments' => $this->mobilePage('Payment history', 'Payments for your NurseryFlow subscription.', 'finance', [
                 $this->mobilePageItem('Finance Overview', 'Open finance summary.', 'finance', 'native', 'finance'),
                 $this->mobilePageItem('Invoices', 'Review invoice records.', 'finance', 'info', 'invoices'),
             ]),
             'invoices' => $this->mobilePage('Invoices', 'Invoice list and payment receipts.', 'finance', [
                 $this->mobilePageItem('Finance Overview', 'Open finance summary.', 'finance', 'native', 'finance'),
-                $this->mobilePageItem('Parent Payments', 'Review parent payments.', 'finance', 'info', 'parent-payments'),
+                $this->mobilePageItem('Payment history', 'Payments for your NurseryFlow subscription.', 'finance', 'info', 'parent-payments'),
             ]),
             'nursery-setup' => $this->mobilePage('Nursery Setup', 'Nursery setup and configuration from the website settings menu.', 'settings', [
                 $this->mobilePageItem('Rooms', 'Create and manage rooms.', 'rooms', 'native', 'rooms'),
-                $this->mobilePageItem('Customize Labels', 'Change labels used in the app.', 'settings', 'info', 'customize-labels'),
+                $this->mobilePageItem('Labels', 'Change labels used in the app.', 'settings', 'info', 'customize-labels'),
             ]),
-            'customize-home' => $this->mobilePage('Customize Home', 'Dashboard quick action visibility and ordering.', 'settings', [
+            'customize-home' => $this->mobilePage('Home layout', 'Dashboard quick action visibility and ordering.', 'settings', [
                 $this->mobilePageItem('Quick actions', 'Configure the website dashboard action list.', 'settings'),
                 $this->mobilePageItem('Rooms', 'Copy customization across rooms.', 'rooms', 'native', 'rooms'),
             ]),
-            'customize-labels' => $this->mobilePage('Customize Labels', 'Change labels used across care, meals, health, and learning forms.', 'settings', [
-                $this->mobilePageItem('Bottle labels', 'Customize bottle and meal choices.', 'bottle'),
-                $this->mobilePageItem('Activity labels', 'Customize activities, mood, health, and behavior labels.', 'activity'),
+            'customize-labels' => $this->mobilePage('Labels', 'Change labels used across care, meals, health, and learning forms.', 'settings', [
+                $this->mobilePageItem('Bottle labels', 'Customise bottle and meal choices.', 'bottle'),
+                $this->mobilePageItem('Activity labels', 'Customise activities, mood, health, and behaviour labels.', 'activity'),
             ]),
             'print-customisation' => $this->mobilePage('Print Templates', 'Choose printable staff and child fields from the website reports area.', 'documents', [
                 $this->mobilePageItem('Child fields', 'Choose child details for printed reports.', 'children'),
@@ -1354,7 +1362,7 @@ class MobileController extends Controller
             ['source_key' => 'message', 'key' => 'message', 'label' => 'Message', 'module' => 'diaries', 'preset' => [], 'icon' => 'message'],
             ['source_key' => 'medicine_reminder', 'key' => 'medicine_reminder', 'label' => 'Reminder', 'module' => 'medicines', 'preset' => [], 'icon' => 'reminder'],
             ['source_key' => 'bottle', 'key' => 'bottle', 'label' => 'Bottle', 'module' => 'bottles', 'preset' => [], 'icon' => 'bottle'],
-            ['source_key' => 'diaper', 'key' => 'diaper', 'label' => 'Diaper', 'module' => 'diapers', 'preset' => [], 'icon' => 'diaper'],
+            ['source_key' => 'diaper', 'key' => 'diaper', 'label' => 'Nappy', 'module' => 'diapers', 'preset' => [], 'icon' => 'diaper'],
             ['source_key' => 'sleep', 'key' => 'sleep', 'label' => 'Sleep', 'module' => 'sleeps', 'preset' => [], 'icon' => 'sleep'],
             ['source_key' => 'activity', 'key' => 'activity', 'label' => 'Activity', 'module' => 'activities', 'preset' => [], 'icon' => 'activity'],
             ['source_key' => 'photo', 'key' => 'photo', 'label' => 'Upload photo', 'module' => 'photos', 'preset' => [], 'icon' => 'photo'],
@@ -1366,7 +1374,7 @@ class MobileController extends Controller
             ['source_key' => 'temperature', 'key' => 'temperature', 'label' => 'Temperature', 'module' => 'temperatures', 'preset' => [], 'icon' => 'temperature'],
             ['source_key' => 'medicine', 'key' => 'medicine', 'label' => 'Medicine', 'module' => 'medicines', 'preset' => [], 'icon' => 'medicine'],
             ['source_key' => 'vaccine', 'key' => 'vaccine', 'label' => 'Vaccine', 'module' => 'vaccines', 'preset' => [], 'icon' => 'vaccine'],
-            ['source_key' => 'doctor_visit', 'key' => 'doctor_visit', 'label' => 'Doctor Visit', 'module' => 'doctor-visits', 'preset' => [], 'icon' => 'doctor-visit'],
+            ['source_key' => 'doctor_visit', 'key' => 'doctor_visit', 'label' => 'GP visit', 'module' => 'doctor-visits', 'preset' => [], 'icon' => 'doctor-visit'],
             ['source_key' => 'height', 'key' => 'height', 'label' => 'Height', 'module' => 'heights', 'preset' => [], 'icon' => 'height'],
             ['source_key' => 'weight', 'key' => 'weight', 'label' => 'Weight', 'module' => 'weights', 'preset' => [], 'icon' => 'weight'],
             ['source_key' => 'head_size', 'key' => 'head_size', 'label' => 'Head Size', 'module' => 'head-sizes', 'preset' => [], 'icon' => 'head-size'],
@@ -1376,7 +1384,7 @@ class MobileController extends Controller
             ['source_key' => 'document', 'key' => 'document', 'label' => 'Document', 'module' => 'documents', 'preset' => [], 'icon' => 'document'],
             ['source_key' => 'incident_report', 'key' => 'incident_report', 'label' => 'Incident Report', 'module' => 'incident-reports', 'preset' => [], 'icon' => 'incident-report'],
             ['source_key' => 'need', 'key' => 'need', 'label' => 'Need', 'module' => 'needs', 'preset' => [], 'icon' => 'need'],
-            ['source_key' => 'behavior', 'key' => 'behavior', 'label' => 'Behavior', 'module' => 'behaviors', 'preset' => [], 'icon' => 'behavior'],
+            ['source_key' => 'behavior', 'key' => 'behavior', 'label' => 'Behaviour', 'module' => 'behaviors', 'preset' => [], 'icon' => 'behavior'],
             ['source_key' => 'lesson', 'key' => 'lesson', 'label' => 'Lesson', 'module' => 'lessons', 'preset' => [], 'icon' => 'lesson'],
             ['source_key' => 'observation', 'key' => 'observation', 'label' => 'Observation', 'module' => 'observations', 'preset' => [], 'icon' => 'observation'],
             ['source_key' => 'name_to_face', 'key' => 'name_to_face', 'label' => 'Name to face', 'module' => 'name-to-faces', 'preset' => [], 'icon' => 'name-to-face'],
@@ -1389,16 +1397,13 @@ class MobileController extends Controller
         }
         unset($action);
 
-        $customization = null;
-        if ($nurseryId && $userId) {
-            $customization = HomeCustomization::where('nursery_id', $nurseryId)
-                ->where('user_id', $userId)
-                ->when($roomId, fn ($query) => $query->where('room_id', $roomId), fn ($query) => $query->whereNull('room_id'))
-                ->first();
-        }
+        // Same setting as the website dashboard: the room's own, else "All rooms".
+        $customization = $nurseryId && $userId
+            ? HomeCustomization::settingFor((int) $nurseryId, (int) $userId, $roomId ? (int) $roomId : null)
+            : null;
 
         $enabled = $customization?->enabled_actions;
-        if (is_array($enabled) && !empty($enabled)) {
+        if (is_array($enabled)) {
             $actions = array_values(array_filter($actions, fn (array $action) => in_array($action['source_key'], $enabled, true)));
         }
 
@@ -1569,7 +1574,7 @@ class MobileController extends Controller
             'Booking: ' . ($bookingTypes->isNotEmpty() ? $bookingTypes->join(', ') : 'Not set'),
             'Collection permission: ' . ($hasPermission ? 'Recorded' : 'Missing'),
             'Parent app edit: ' . ($child->allow_parent_edit ? 'Allowed' : 'Off'),
-            'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d M Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
+            'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d/m/Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
         ], ['About Child', 'Required Documents']);
     }
 
@@ -1586,7 +1591,7 @@ class MobileController extends Controller
             'Permissions ticked: ' . $recorded . ' / ' . $total,
             'Signed by: ' . ($signedBy !== '' ? $signedBy : 'Missing'),
             'Signed date: ' . ($signedAt !== '' ? $signedAt : 'Not set'),
-            'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d M Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
+            'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d/m/Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
         ], ['About Child', 'Required Documents']);
     }
 
@@ -1633,8 +1638,8 @@ class MobileController extends Controller
     {
         $fundingCode = trim((string) data_get($child->about_child_details ?? [], 'funding_code', ''));
         $bookingRange = collect([
-            optional($child->booking_period_from)->format('d M Y'),
-            optional($child->booking_period_to)->format('d M Y'),
+            optional($child->booking_period_from)->format('d/m/Y'),
+            optional($child->booking_period_to)->format('d/m/Y'),
         ])->filter()->join(' - ');
 
         return $this->childRecordPayload($child, $fundingCode !== '' ? 'Code saved' : 'Missing', $fundingCode === '', [
@@ -1711,6 +1716,7 @@ class MobileController extends Controller
 
         return array_merge($this->childPayload($child), [
             'photo_url' => $this->childPhotoUrl($child),
+            'age_label' => \App\Support\ChildAge::label($child),
             'is_in' => $isSignedIn,
             'is_signed_in' => $isSignedIn,
             'is_sleeping' => $activeSleep !== null,
@@ -2203,7 +2209,8 @@ class MobileController extends Controller
         return $request->validate([
             'room_id' => [$required, 'integer'],
             'name' => [$required, 'string', 'max:255'],
-            'date_of_birth' => ['nullable', 'date'],
+            // Section 7: date of birth is required, as on the website.
+            'date_of_birth' => [$required, 'date', 'before_or_equal:today'],
             'gender' => ['nullable', 'string', 'max:30'],
             'parent_name' => ['nullable', 'string', 'max:255'],
             'parent_email' => ['nullable', 'email', 'max:255'],
@@ -2329,7 +2336,7 @@ class MobileController extends Controller
                 ],
             ],
             'diapers' => [
-                'label' => 'Diapers',
+                'label' => 'Nappies',
                 'group' => 'Daily Care',
                 'model' => Diaper::class,
                 'time_field' => 'changed_at',
@@ -2337,9 +2344,9 @@ class MobileController extends Controller
                     $this->field('changed_at', 'Changed at', 'datetime'),
                     $this->field('type', 'Type', 'select', ['wet', 'dirty', 'dry', 'mixed']),
                     $this->field('stool_consistency', 'Stool consistency', 'text'),
-                    $this->field('stool_color', 'Stool color', 'text'),
-                    $this->field('diaper_cream', 'Diaper cream', 'boolean'),
-                    $this->field('diaper_leak', 'Diaper leak', 'boolean'),
+                    $this->field('stool_color', 'Stool colour', 'text'),
+                    $this->field('diaper_cream', 'Nappy cream', 'boolean'),
+                    $this->field('diaper_leak', 'Nappy leak', 'boolean'),
                     $this->field('open_air_accident', 'Open air accident', 'boolean'),
                     $this->field('note', 'Note', 'textarea'),
                     $this->field('extra_note', 'Extra note', 'textarea'),
@@ -2409,7 +2416,7 @@ class MobileController extends Controller
             'vaccines' => $this->simpleModule('Vaccine', Vaccine::class, 'recorded_at', 'Health', [
                 $this->field('vaccine', 'Vaccine', 'text'),
             ]),
-            'doctor-visits' => $this->simpleModule('Doctor Visit', DoctorVisit::class, 'recorded_at', 'Health', [
+            'doctor-visits' => $this->simpleModule('GP visit', DoctorVisit::class, 'recorded_at', 'Health', [
                 $this->field('doctor', 'Doctor', 'text'),
                 $this->field('reaction', 'Reaction', 'select', ['good', 'ok', 'poor']),
                 $this->field('notes', 'Notes', 'textarea'),
@@ -2458,8 +2465,8 @@ class MobileController extends Controller
             'needs' => $this->simpleModule('Needs', Need::class, 'recorded_at', 'Daily Care', [
                 $this->field('note', 'Need note', 'textarea'),
             ]),
-            'behaviors' => $this->simpleModule('Behavior', Behavior::class, 'recorded_at', 'Learning', [
-                $this->field('behavior_type', 'Behavior', 'text'),
+            'behaviors' => $this->simpleModule('Behaviour', Behavior::class, 'recorded_at', 'Learning', [
+                $this->field('behavior_type', 'Behaviour', 'text'),
                 $this->field('all_day', 'All day', 'boolean'),
                 $this->field('staff_only', 'Staff only', 'boolean'),
             ]),
@@ -2577,18 +2584,7 @@ class MobileController extends Controller
     private function recordTitle(array $config, Model $record): string
     {
         if ($record instanceof Sign) {
-            $childNames = $this->recordChildNames($record);
-            $signLabel = $record->sign_type === 'sign_out' ? 'Sign Out' : 'Sign In';
-            $note = trim((string) ($record->note ?? ''));
-
-            if ($note !== '') {
-                $resolvedNote = trim(str_replace('<name>', $childNames, $note));
-                if ($resolvedNote !== '') {
-                    return $resolvedNote;
-                }
-            }
-
-            return $childNames !== '' ? "{$childNames}: {$signLabel}" : $signLabel;
+            return \App\Support\FeedText::signTitle($this->recordChildNames($record), $record->sign_type, $record->note);
         }
 
         if ($record instanceof Sleep) {
@@ -2670,6 +2666,8 @@ class MobileController extends Controller
             'phone' => $nursery->phone,
             'address' => $nursery->address,
             'timezone' => $nursery->timezone,
+            // Lets the app show the nursery's clock (as the website header does).
+            'utc_offset_minutes' => now($nursery->timezone ?: config('app.timezone'))->utcOffset(),
             'city' => $nursery->city,
             'country' => $nursery->country,
         ];
@@ -2720,7 +2718,7 @@ class MobileController extends Controller
 
     private function childPhotoUrl(Child $child): ?string
     {
-        return $child->photo_path ? asset('public/' . ltrim($child->photo_path, '/')) : null;
+        return $child->photo_path ? \App\Support\Uploads::url($child->photo_path) : null;
     }
 
     private function paginationPayload($paginator): array

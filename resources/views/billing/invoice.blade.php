@@ -49,7 +49,7 @@
                     </div>
                     <div>
                         <strong>Paid on</strong>
-                        <span>{{ $paidAt ? $paidAt->format('M d, Y H:i') : '-' }}</span>
+                        <span>{{ $paidAt ? $paidAt->format('d/m/Y H:i') : '-' }}</span>
                     </div>
                     <div>
                         <strong>Transaction ID</strong>

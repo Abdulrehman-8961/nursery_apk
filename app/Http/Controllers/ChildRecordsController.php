@@ -167,7 +167,7 @@ class ChildRecordsController extends Controller
             'documents' => [
                 'title' => 'Documents',
                 'subtitle' => 'Uploaded child files and required supporting documents.',
-                'primary_action' => ['label' => 'Ofsted Ready', 'route' => route('ofsted-ready.index')],
+                'primary_action' => ['label' => 'Ofsted readiness', 'route' => route('ofsted-ready.inspection-dashboard')],
             ],
             'required-id' => [
                 'title' => 'Required ID',
@@ -241,7 +241,7 @@ class ChildRecordsController extends Controller
                 'Booking: ' . ($bookingTypes->isNotEmpty() ? $bookingTypes->join(', ') : 'Not set'),
                 'Collection permission: ' . ($hasPermission ? 'Recorded' : 'Missing'),
                 'Parent app edit: ' . ($child->allow_parent_edit ? 'Allowed' : 'Off'),
-                'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d M Y') : ($child->allow_parent_edit ? 'Link pending/submission pending' : 'Off')),
+                'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d/m/Y') : ($child->allow_parent_edit ? 'Link pending/submission pending' : 'Off')),
             ],
             'actions' => [
                 ['label' => 'About Child', 'url' => route('children.edit', $child) . '?tab=about'],
@@ -268,7 +268,7 @@ class ChildRecordsController extends Controller
                 'Permissions ticked: ' . $recorded . ' / ' . $total,
                 'Signed by: ' . ($signedBy !== '' ? $signedBy : 'Missing'),
                 'Signed date: ' . ($signedAt !== '' ? $signedAt : 'Not set'),
-                'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d M Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
+                'Parent form: ' . ($child->parent_form_submitted_at ? 'Submitted ' . $child->parent_form_submitted_at->format('d/m/Y') : ($child->allow_parent_edit ? 'Submission pending' : 'Off')),
             ],
             'actions' => [
                 ['label' => 'About Child', 'url' => route('children.edit', $child) . '?tab=about'],
@@ -320,7 +320,7 @@ class ChildRecordsController extends Controller
             ],
             'actions' => [
                 ['label' => 'Open Documents', 'url' => route('children.edit', $child) . '?tab=required'],
-                ['label' => 'Ofsted Ready', 'url' => route('ofsted-ready.index')],
+                ['label' => 'Ofsted readiness', 'url' => route('ofsted-ready.inspection-dashboard')],
             ],
         ];
     }
@@ -351,8 +351,8 @@ class ChildRecordsController extends Controller
     {
         $fundingCode = trim((string) data_get($child->about_child_details ?? [], 'funding_code', ''));
         $bookingRange = collect([
-            optional($child->booking_period_from)->format('d M Y'),
-            optional($child->booking_period_to)->format('d M Y'),
+            optional($child->booking_period_from)->format('d/m/Y'),
+            optional($child->booking_period_to)->format('d/m/Y'),
         ])->filter()->join(' - ');
 
         return [

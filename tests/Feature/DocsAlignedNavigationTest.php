@@ -14,75 +14,108 @@ class DocsAlignedNavigationTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_docs_aligned_hub_routes_render_for_nursery_owner(): void
+    /** Client document, section 4: the 12-entry menu with no Overview pages. */
+    public function test_menu_has_the_twelve_sections_in_order_and_no_overview_pages(): void
+    {
+        $owner = $this->createNurseryOwner();
+        $html = $this->actingAs($owner)->get(route('children.index'))->assertOk()->getContent();
+
+        $labels = ['Dashboard', 'Calendar', 'Children', 'Staff', 'Daily Log', 'Learning', 'Compliance &amp; Ofsted', 'Outings', 'Stock', 'Parent Fees', 'Reports', 'Settings'];
+        $last = 0;
+        foreach ($labels as $label) {
+            $position = strpos($html, 'title="' . $label . '"', $last);
+            $this->assertNotFalse($position, $label);
+            $last = $position;
+        }
+
+        $this->assertStringNotContainsString('Overview</span>', $html);
+        $this->assertStringNotContainsString('title="Child Reports"', $html);
+        $this->assertStringNotContainsString('title="Attendance Reports"', $html);
+        $this->assertStringNotContainsString('title="Missing Documents"', $html);
+        $this->assertStringContainsString('href="' . route('reports.attendance.index') . '" title="Attendance"', $html);
+        $this->assertStringContainsString('href="' . route('ofsted-ready.todo') . '" title="To-do for Ofsted"', $html);
+        $this->assertStringContainsString('href="' . route('outings.index') . '"', $html);
+        $this->assertStringContainsString('href="' . route('low-stock.index') . '"', $html);
+        $this->assertStringContainsString('data-new-menu', $html);
+        $this->assertStringContainsString('data-global-search', $html);
+    }
+
+    public function test_menu_stays_close_to_twenty_five_links_and_outings_have_tabs(): void
+    {
+        // 30 with Children > Door kiosk (section 6).
+        $this->assertLessThanOrEqual(30, count(\App\Support\SidebarMenu::pages(true, false)));
+        $this->assertLessThanOrEqual(30, count(\App\Support\SidebarMenu::pages(false, true)));
+
+        $owner = $this->createNurseryOwner();
+        $html = $this->actingAs($owner)->get(route('outings.create'))->assertOk()->getContent();
+        foreach (['Details', 'Register', 'Cards', 'Risk', 'Checklist'] as $tab) {
+            $this->assertMatchesRegularExpression('/data-tab="' . strtolower($tab) . '" role="tab">' . $tab . '</', $html);
+        }
+
+        \Laravel\Sanctum\Sanctum::actingAs($owner);
+        $schema = $this->getJson('/api/v1/compliance/outings/form')->json('data');
+        $this->assertTrue($schema['tabs'] ?? false);
+        $this->assertSame(['Details', 'Register', 'Cards', 'Risk', 'Checklist'], collect($schema['fields'])->where('type', 'section')->pluck('label')->values()->all());
+    }
+
+    public function test_old_overview_pages_open_the_sections_main_page(): void
     {
         $owner = $this->createNurseryOwner();
 
-        $routes = [
-            'children.overview' => 'Children overview',
-            'children.records' => 'Child records',
-            'children.records.all-about-me' => 'All About Me',
-            'children.records.contracts' => 'Contracts',
-            'children.records.medical' => 'Medical',
-            'children.records.documents' => 'Documents',
-            'children.records.required-id' => 'Required ID',
-            'children.records.funding-codes' => 'Funding Codes',
-            'children.learning-journey' => 'Learning Journey',
-            'staff.overview' => 'Staff overview',
-            'staff.records' => 'Sign In / Out',
-            'staff.records.sign-in-out' => 'Sign In / Out',
-            'staff.records.dbs' => 'DBS Records',
-            'staff.records.training' => 'Training Certificates',
-            'staff.records.references' => 'References',
-            'staff.records.contracts' => 'Contracts',
-            'staff.records.key-children' => 'Key Children',
-            'curriculum.index' => 'Curriculum overview',
-            'curriculum.areas' => '7 areas of learning',
-            'curriculum.folders' => 'Curriculum Folders',
-            'tracking.index' => 'Tracking overview',
-            'tracking.termly-tracking' => 'Termly Tracking',
-            'tracking.termly-reminders' => 'Termly Reminders',
-            'tracking.27-month-check' => '27 Month Check',
-            'tracking.learning-evidence' => 'Learning Evidence',
-            'compliance.index' => 'Compliance overview',
-            'compliance.safeguarding' => 'Safeguarding',
-            'compliance.health-safety' => 'Health & Safety',
-            'ofsted-ready.index' => 'Ofsted ready',
-            'ofsted-ready.policies' => 'Policies',
-            'ofsted-ready.fire-drills' => 'Fire Drills',
-            'ofsted-ready.fire-plan' => 'Fire Plan',
-            'ofsted-ready.inspection-dashboard' => 'Inspection Readiness Dashboard',
-            'ofsted-ready.missing-documents' => 'Missing Documents',
-            'ofsted-ready.expiring-certificates' => 'Expiring Certificates',
-            'ofsted-ready.evidence-folder' => 'Evidence Folder',
-            'ofsted-ready.parent-feedback' => 'Ofsted Parent Feedback',
-            'ofsted-ready.policy-review-dates' => 'Policy Review Dates',
-            'ofsted-ready.action-list' => 'Action List',
-            'ofsted-ready.checklist' => 'Checklist',
-            'outings.index' => 'Outings Overview',
-            'outings.register' => 'Outing Register',
-            'outings.cards' => 'Outing Cards',
-            'outings.risk-assessments' => 'Outing Risk Assessments',
-            'outings.checklist' => 'Outing Checklist',
-            'stock.index' => 'Stock overview',
-            'stock.list' => 'Stock List',
-            'stock.inventory' => 'Inventory',
-            'stock.low-stock-alerts' => 'Low Stock Alerts',
-            'stock.export-report' => 'Export Stock Report',
-            'stock.orders' => 'Orders',
-            'finance.index' => 'Finance overview',
-            'finance.invoices' => 'Invoices',
-            'finance.funding-codes' => 'Finance Funding Codes',
-            'reports.index' => 'Reporting dashboard',
-            'settings.index' => 'Settings overview',
+        $redirects = [
+            'children.overview' => route('children.index'),
+            'staff.overview' => route('staff.index'),
+            'curriculum.index' => route('weekly-plans.index'),
+            'tracking.index' => route('tracking.termly-tracking'),
+            'compliance.index' => route('ofsted-ready.inspection-dashboard'),
+            'ofsted-ready.index' => route('ofsted-ready.inspection-dashboard'),
+            'ofsted-ready.missing-documents' => route('ofsted-ready.todo', ['show' => 'documents']),
+            'ofsted-ready.action-list' => route('ofsted-ready.todo'),
+            'outings.register' => route('outings.index'),
+            'stock.index' => route('low-stock.index'),
+            'stock.orders' => route('low-stock.history'),
+            'finance.index' => route('parent-fees.index'),
+            'settings.index' => route('nurseries.create'),
         ];
-
-        foreach ($routes as $routeName => $expectedText) {
-            $response = $this->actingAs($owner)->get(route($routeName));
-
-            $response->assertOk();
-            $response->assertSee($expectedText);
+        foreach ($redirects as $name => $target) {
+            $this->actingAs($owner)->get(route($name))->assertRedirect($target);
         }
+
+        foreach (['ofsted-ready.todo' => 'To-do for Ofsted', 'outings.index' => 'Create outing', 'low-stock.index' => 'Low stock', 'reports.attendance.index' => 'Print weekly sheet', 'finance.funding-codes' => 'Funding Codes'] as $name => $text) {
+            $this->actingAs($owner)->get(route($name))->assertOk()->assertSee($text);
+        }
+    }
+
+    public function test_each_page_opens_its_own_menu_section(): void
+    {
+        $owner = $this->createNurseryOwner();
+        $cases = [
+            route('reports.child-logs.index') => 'Daily Log',
+            route('reports.parent-communication.index') => 'Children',
+            route('reports.meals-intake.index') => 'Children',
+            route('reports.staff-activity.index') => 'Reports',
+            route('reports.incidents.index') => 'Reports',
+            route('risk-assessment.index') => 'Compliance &amp; Ofsted',
+            route('ofsted-ready.todo') => 'Compliance &amp; Ofsted',
+            route('outings.create') => 'Outings',
+            route('finance.funding-codes') => 'Parent Fees',
+        ];
+        foreach ($cases as $url => $section) {
+            $html = $this->actingAs($owner)->get($url)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/<(div class="nav-group active"[^>]*>\s*<button|a class="nav-link active")[^>]+title="' . preg_quote($section, '/') . '"/', $html, $url);
+        }
+    }
+
+    public function test_top_bar_search_finds_children_staff_and_records(): void
+    {
+        [$owner, $nursery] = $this->createNurseryOwnerWithNursery();
+        $room = Room::forceCreate(['nursery_id' => $nursery->id, 'name' => 'Search Room', 'is_visible' => true]);
+        \App\Models\Child::forceCreate(['nursery_id' => $nursery->id, 'room_id' => $room->id, 'name' => 'Zebedee Quill']);
+        User::factory()->create(['nursery_id' => $nursery->id, 'role' => 'staff', 'name' => 'Zebedee Staffer']);
+
+        $json = $this->actingAs($owner)->getJson(route('search', ['q' => 'Zebedee']))->assertOk()->json('groups');
+        $this->assertSame(['children', 'staff'], array_column($json, 'key'));
+        $this->actingAs($owner)->get(route('search', ['q' => 'Zebedee']))->assertOk()->assertSee('Zebedee Quill')->assertSee('Zebedee Staffer');
     }
 
     public function test_ofsted_ready_menu_routes_use_separate_urls(): void
@@ -117,25 +150,6 @@ class DocsAlignedNavigationTest extends TestCase
         $this->assertSame(url('/ofsted-ready/policy-review-dates'), route('ofsted-ready.policy-review-dates'));
         $this->assertSame(url('/ofsted-ready/action-list'), route('ofsted-ready.action-list'));
         $this->assertSame(url('/ofsted-ready/checklist'), route('ofsted-ready.checklist'));
-    }
-
-    public function test_staff_overview_uses_simplified_three_link_menu(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('staff.overview'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringContainsString('href="' . route('staff.records.sign-in-out') . '"', $html);
-        $this->assertStringContainsString('href="' . route('staff.index') . '" title="Staff Profiles"', $html);
-        $this->assertStringContainsString('href="' . route('staff.records.key-children') . '" title="Key Children"', $html);
-        $this->assertStringNotContainsString('href="' . route('staff-action-logs.index') . '" title="Staff Logs"', $html);
-        $this->assertStringNotContainsString('href="' . route('staff.records.dbs') . '" title="DBS Records"', $html);
-        $this->assertStringNotContainsString('href="' . route('staff.records.training') . '" title="Training Certificates"', $html);
-        $this->assertStringNotContainsString('href="' . route('staff.records.references') . '" title="References"', $html);
-        $this->assertStringNotContainsString('href="' . route('staff.records.contracts') . '" title="Contracts"', $html);
     }
 
     public function test_documents_and_missing_documents_use_separate_urls(): void
@@ -186,34 +200,6 @@ class DocsAlignedNavigationTest extends TestCase
         $this->assertSame(url('/outings/risk-assessments'), route('outings.risk-assessments'));
     }
 
-    public function test_outing_risk_assessments_page_opens_outings_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('outings.risk-assessments'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringContainsString('href="' . route('outings.risk-assessments') . '" title="Outing Risk Assessments"', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Compliance"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Outings"/', $html);
-    }
-
-    public function test_main_risk_assessments_page_opens_compliance_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('risk-assessment.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringContainsString('href="' . route('risk-assessment.index') . '" title="Risk Assessments"', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Compliance"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Outings"/', $html);
-    }
-
     public function test_stock_menu_routes_use_separate_urls(): void
     {
         $routes = [
@@ -250,94 +236,11 @@ class DocsAlignedNavigationTest extends TestCase
         $this->assertSame(url('/ofsted-ready/parent-feedback'), route('ofsted-ready.parent-feedback'));
     }
 
-    public function test_children_parent_feedback_page_opens_children_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('reports.parent-communication.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Children"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Reports"/', $html);
-    }
-
-    public function test_meals_intake_page_opens_children_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('reports.meals-intake.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Children"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Reports"/', $html);
-    }
-
-    public function test_child_logs_page_opens_children_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('reports.child-logs.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Children"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Tracking"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Reports"/', $html);
-        $this->assertStringContainsString('href="' . route('reports.child-logs.index') . '" title="Children Logs"', $html);
-    }
-
-    public function test_staff_reports_page_only_opens_reports_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('reports.staff-activity.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Staff"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Reports"/', $html);
-    }
-
-    public function test_report_incidents_and_risk_compliance_do_not_open_compliance_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        foreach ([route('reports.incidents.index'), route('reports.risk-compliance.index')] as $url) {
-            $html = $this->actingAs($owner)
-                ->get($url)
-                ->assertOk()
-                ->getContent();
-
-            $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Compliance"/', $html);
-            $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Reports"/', $html);
-        }
-    }
-
     public function test_child_funding_codes_and_finance_funding_codes_use_separate_urls(): void
     {
         $this->assertNotSame(route('children.records.funding-codes'), route('finance.funding-codes'));
         $this->assertSame(url('/children/records/funding-codes'), route('children.records.funding-codes'));
         $this->assertSame(url('/finance/funding-codes'), route('finance.funding-codes'));
-    }
-
-    public function test_finance_funding_codes_page_opens_finance_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('finance.funding-codes'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringContainsString('href="' . route('finance.funding-codes') . '" title="Finance Funding Codes"', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Children"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Finance"/', $html);
     }
 
     public function test_finance_invoices_and_parent_payments_use_separate_urls(): void
@@ -347,33 +250,8 @@ class DocsAlignedNavigationTest extends TestCase
         $this->assertSame(url('/billing/history'), route('billing.history'));
     }
 
-    public function test_billing_history_only_marks_parent_payments_active(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('billing.history'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing\/history" title="Parent Payments"/', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing" title="Billing"/', $html);
-    }
-
-    public function test_billing_page_only_marks_billing_active(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('billing.subscribe'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing" title="Billing"/', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing\/history" title="Parent Payments"/', $html);
-    }
-
-    public function test_invoice_page_only_marks_invoices_active(): void
+    /** The subscription pages (billing, its payments and invoices) open Settings > My subscription. */
+    public function test_subscription_pages_mark_my_subscription_active(): void
     {
         [$owner, $nursery] = $this->createNurseryOwnerWithNursery();
 
@@ -389,26 +267,12 @@ class DocsAlignedNavigationTest extends TestCase
             'paid_at' => now(),
         ]);
 
-        $html = $this->actingAs($owner)
-            ->get(route('billing.invoice', $payment))
-            ->assertOk()
-            ->getContent();
+        foreach ([route('billing.subscribe'), route('billing.history'), route('finance.invoices'), route('billing.invoice', $payment)] as $url) {
+            $html = $this->actingAs($owner)->get($url)->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/finance\/invoices" title="Invoices"/', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing\/history" title="Parent Payments"/', $html);
-    }
-
-    public function test_ofsted_ready_page_does_not_open_compliance_sidebar_group(): void
-    {
-        $owner = $this->createNurseryOwner();
-
-        $html = $this->actingAs($owner)
-            ->get(route('ofsted-ready.index'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertMatchesRegularExpression('/<div class="nav-group is-collapsed">\s*<button[^>]+title="Compliance"/', $html);
-        $this->assertMatchesRegularExpression('/<div class="nav-group active">\s*<button[^>]+title="Ofsted Ready"/', $html);
+            $this->assertMatchesRegularExpression('/<a class="nav-link nav-sub-link active"\s+href="[^"]*\/billing" title="My subscription"/', $html, $url);
+            $this->assertStringNotContainsString('title="Parent Payments"', $html, $url);
+        }
     }
 
     public function test_safeguarding_and_incident_reports_use_separate_urls(): void

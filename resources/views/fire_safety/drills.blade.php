@@ -28,7 +28,7 @@
             <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Date / time</th><th>Present</th><th>Evacuation</th><th>Accounted for</th><th>Result</th><th>Action</th><th class="text-end">Options</th></tr></thead><tbody>
             @foreach($drills as $drill)
                 <tr class="{{ $drill->action_status === 'open' ? 'table-warning' : '' }}">
-                    <td><strong>{{ $drill->drill_date->format('d M Y') }}</strong><br><small>{{ $drill->drill_time ? substr($drill->drill_time,0,5) : '—' }}</small></td>
+                    <td><strong>{{ $drill->drill_date->format('d/m/Y') }}</strong><br><small>{{ $drill->drill_time ? substr($drill->drill_time,0,5) : '—' }}</small></td>
                     <td>{{ $drill->child_count }} children<br>{{ $drill->staff_count }} staff</td>
                     <td>{{ $drill->evacuation_seconds ? $drill->evacuation_seconds.' seconds' : '—' }}</td>
                     <td>{{ is_null($drill->all_children_accounted_for) ? 'Legacy record' : ($drill->all_children_accounted_for ? 'Yes' : 'No') }}</td>

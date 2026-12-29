@@ -2,7 +2,7 @@
 @slot('header')
 @component('mail::header', ['url' => config('app.url')])
 @if (!empty($nursery?->logo_path))
-<img src="{{ asset('public/' . $nursery->logo_path) }}" alt="Nursery logo" style="max-height:44px; max-width:180px; object-fit:contain; display:block; margin: 0 auto;">
+<img src="{{ \App\Support\Uploads::url($nursery->logo_path) }}" alt="Nursery logo" style="max-height:44px; max-width:180px; object-fit:contain; display:block; margin: 0 auto;">
 @else
 {{ config('app.name') }}
 @endif
@@ -16,7 +16,7 @@ We received your nursery subscription payment. Here are the details:
 
 @component('mail::panel')
 Amount: {{ $details['amount_formatted'] ?? '50.00 GBP' }}  
-Date: {{ optional($details['paid_at'] ?? null)->format('M d, Y h:i A') ?? now()->format('M d, Y h:i A') }}  
+Date: {{ optional($details['paid_at'] ?? null)->format('d/m/Y h:i A') ?? now()->format('d/m/Y h:i A') }}  
 Card: {{ $details['card_label'] ?? 'Card on file' }}  
 Transaction ID: {{ $details['transaction_id'] ?? $details['payment_id'] ?? 'N/A' }}
 @endcomponent

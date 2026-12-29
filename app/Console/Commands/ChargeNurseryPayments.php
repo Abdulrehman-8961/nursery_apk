@@ -43,7 +43,11 @@ class ChargeNurseryPayments extends Command
             ->whereNotNull('gateway_payment_method_id')
             ->whereNotNull('current_period_end')
             ->where('current_period_end', '<=', now())
-            ->whereIn('gateway_status', ['active', 'past_due'])
+            // 'trialing': the free month ended, so the card saved at sign up is charged now.
+            ->whereIn('gateway_status', ['active', 'past_due', 'trialing'])
+            // Never charge a nursery whose billing is off or paused by the Super Admin.
+            ->where('billing_enabled', true)
+            ->whereNull('billing_paused_at')
             ->get();
 
         foreach ($dueNurseries as $nursery) {
@@ -73,6 +77,8 @@ class ChargeNurseryPayments extends Command
             ->where('current_period_end', '<=', now())
             ->whereNull('gateway_payment_method_id')
             ->whereIn('gateway_status', ['active', 'past_due'])
+            ->where('billing_enabled', true)
+            ->whereNull('billing_paused_at')
             ->get();
 
         foreach ($missingMethod as $nursery) {

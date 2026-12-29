@@ -17,8 +17,10 @@
 <div class="container reference-shell">
     <div class="page-hero">
         <div><span class="hero-tag">Staff / Recruitment</span><h1 class="display-6 fw-bold mb-2">Staff Reference Form</h1><p class="text-muted mb-0">{{ $staff->name }} · complete and retain two independent references.</p></div>
-        <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" href="{{ route('staff.references.download', $staff) }}"><i class="fa-solid fa-print me-1"></i> Print reference pack</a><a class="btn btn-outline-primary" href="{{ route('staff.documents.index', $staff) }}">Staff file</a><a class="btn btn-outline-dark" href="{{ route('staff.edit', $staff) }}">Back</a></div>
     </div>
+    @include('staff.partials.tabs', ['active' => 'references'])
+    {{-- Visible page buttons (the page hero is hidden site-wide). --}}
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3"><a class="btn btn-outline-secondary" href="{{ route('staff.references.download', $staff) }}"><i class="fa-solid fa-print me-1"></i> Print reference pack</a><a class="btn btn-outline-primary" href="{{ route('staff.documents.index', $staff) }}">Staff file</a><a class="btn btn-outline-dark" href="{{ route('staff.edit', $staff) }}">Back</a></div>
 
     <div class="confidential-banner mb-3"><strong><i class="fa-solid fa-lock me-1"></i> Confidential – Recruitment</strong><br><span class="small">These referee responses and office checks are restricted to the nursery owner and handled under recruitment, safeguarding and data-protection procedures.</span></div>
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif

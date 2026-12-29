@@ -41,7 +41,7 @@
         </form>
     @else
         <div class="alert alert-success mb-4">
-            Closed {{ optional($incident->closed_at)->format('d M Y g:i A') }}
+            Closed {{ optional($incident->closed_at)->format('d/m/Y g:i A') }}
             @if ($incident->closedBy)
                 by {{ $incident->closedBy->name }}
             @endif
@@ -101,8 +101,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($incident->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="incident-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Incident attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="incident-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Incident attachment">
                     </a>
                 @endforeach
             </div>

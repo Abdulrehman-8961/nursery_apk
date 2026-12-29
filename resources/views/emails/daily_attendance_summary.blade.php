@@ -4,7 +4,7 @@
     })->count();
     $totalDays = max(1, collect($rows)->count());
     $rate = round(($presentDays / $totalDays) * 100);
-    $logoUrl = !empty($nursery?->logo_path) ? asset('public/' . $nursery->logo_path) : null;
+    $logoUrl = !empty($nursery?->logo_path) ? \App\Support\Uploads::url($nursery->logo_path) : null;
 @endphp
 
 <!doctype html>
@@ -32,7 +32,7 @@
                                 {{ $child->name }}
                             </div>
                             <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;margin-top:6px;opacity:0.95;">
-                                {{ $nursery->name }} • {{ $startDate->toDateString() }} to {{ $endDate->toDateString() }}
+                                {{ $nursery->name }} • {{ $startDate->format('d/m/Y') }} to {{ $endDate->format('d/m/Y') }}
                             </div>
                         </td>
                     </tr>

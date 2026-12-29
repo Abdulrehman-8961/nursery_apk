@@ -41,6 +41,8 @@ return [
         'api_version' => env('SQUARE_API_VERSION', '2026-01-22'),
         'amount' => env('SQUARE_AMOUNT', 5000),
         'currency' => env('SQUARE_CURRENCY', 'GBP'),
+        // Time of day (HH:MM, app timezone) when nursery:charge runs.
+        'charge_time' => env('SQUARE_CHARGE_TIME', '00:00'),
     ],
 
     'telnyx' => [
@@ -55,4 +57,11 @@ return [
         ))),
     ],
 
+
+    // Spam sign-ups (client fix list 1): Cloudflare Turnstile "I'm not a robot" check on sign-up,
+    // login and forgot password. Off until both keys are set in .env.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
 ];

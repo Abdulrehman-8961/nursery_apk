@@ -65,8 +65,8 @@
             <strong>Photos:</strong>
             <div class="message-preview-grid mt-2">
                 @foreach ($images as $path)
-                    <a href="{{ asset('public/' . $path) }}" target="_blank" rel="noopener">
-                        <img src="{{ asset('public/' . $path) }}" alt="Observation photo">
+                    <a href="{{ \App\Support\Uploads::url($path) }}" target="_blank" rel="noopener">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Observation photo">
                     </a>
                 @endforeach
             </div>

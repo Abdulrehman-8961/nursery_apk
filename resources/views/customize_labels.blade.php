@@ -1,6 +1,6 @@
 ﻿@extends('layouts.app')
 
-@section('page_heading', 'Customize Labels')
+@section('page_heading', 'Labels')
 
 @section('content')
     @php
@@ -14,7 +14,7 @@
             ['key' => 'cup', 'label' => 'Cup', 'icon' => 'cup_v2.svg'],
             ['key' => 'bath', 'label' => 'Bath', 'icon' => 'bath_v2.svg'],
             ['key' => 'need', 'label' => 'Need', 'icon' => 'need_v2.svg'],
-            ['key' => 'behavior', 'label' => 'Behavior', 'icon' => 'behavior_v2.svg'],
+            ['key' => 'behavior', 'label' => 'Behaviour', 'icon' => 'behavior_v2.svg'],
         ];
         $enabledTabs = [
             'bottle',
@@ -38,11 +38,11 @@
             <div class="section-card">
                 <div class="section-header">
                     <div>
-                        <h2 class="section-title">Customize Labels</h2>
+                        <h2 class="section-title">{{ __('Labels') }}</h2>
                     </div>
                     <div class="d-flex gap-2">
                         <a href="{{ route('home', ['room_id' => $selectedRoomId]) }}"
-                            class="btn btn-outline-secondary btn-sm">Back</a>
+                            class="btn btn-outline-secondary btn-sm">{{ __('Back') }}</a>
                     </div>
                 </div>
 
@@ -51,7 +51,7 @@
                 @endif
 
                 <div class="d-flex align-items-center gap-2 mb-3">
-                    <label class="form-label mb-0">Room:</label>
+                    <label class="form-label mb-0">{{ __('Room:') }}</label>
                     <select class="form-select form-select-sm" style="max-width: 220px;" data-room-select>
                         @foreach ($rooms as $room)
                             <option value="{{ $room->id }}" @selected($room->id == $selectedRoomId)>{{ $room->name }}</option>
@@ -85,14 +85,14 @@
                         <input type="hidden" name="action" value="{{ $actionKey }}">
 
                         <div class="row g-3 align-items-center mb-2">
-                            <div class="col-auto"><strong>Title</strong></div>
+                            <div class="col-auto"><strong>{{ __('Title') }}</strong></div>
                             <div class="col-12 col-md-4">
                                 <input type="text" class="form-control form-control-sm" name="title"
                                     value="{{ $title }}">
                             </div>
                         </div>
 
-                        <div class="small text-muted mb-2">Do not forget to Save when done.</div>
+                        <div class="small text-muted mb-2">{{ __('Do not forget to Save when done.') }}</div>
 
                         @if ($actionKey === 'behavior')
                             <div class="label-rows behavior-rows" data-label-rows data-label-mode="behavior">
@@ -106,7 +106,7 @@
                                         <input type="text" class="form-control form-control-sm" name="behavior_titles[]"
                                             value="{{ $rowTitle }}">
                                         <input type="color" class="form-control form-control-sm behavior-color-picker"
-                                            name="behavior_colors[]" value="{{ $rowColor }}" aria-label="Pick color">
+                                            name="behavior_colors[]" value="{{ $rowColor }}" aria-label="Pick colour">
                                         <span class="behavior-color-chip" style="background: {{ $rowColor }};"
                                             aria-hidden="true"></span>
                                         <button type="button" class="label-remove" aria-label="Delete label"
@@ -122,8 +122,8 @@
                             </div> --}}
                             <div class="label-rows solid-rows" data-label-rows data-label-mode="{{ $actionKey }}">
                                 <div class="solid-rows-head">
-                                    <div class="solid-col-title">Title</div>
-                                    <div class="solid-col-msg">Message</div>
+                                    <div class="solid-col-title">{{ __('Title') }}</div>
+                                    <div class="solid-col-msg">{{ __('Message') }}</div>
                                     <div></div>
                                 </div>
                                 @foreach ($labels as $row)
@@ -172,15 +172,15 @@
                             </div>
                         @endif
 
-                        <button type="button" class="btn btn-link p-0 small mt-2" data-add-row>Add Rows</button>
+                        <button type="button" class="btn btn-link p-0 small mt-2" data-add-row>{{ __('Add Rows') }}</button>
 
                         <div class="d-flex align-items-center gap-3 mt-4">
-                            <button type="submit" class="btn btn-primary">Save</button>
+                            <button type="submit" class="btn btn-primary">{{ __('Save') }}</button>
                             <label class="form-check d-flex align-items-center gap-2 mb-0">
                                 <input class="form-check-input" type="checkbox" name="apply_all_rooms" value="1">
-                                <span class="form-check-label">Apply to all rooms</span>
+                                <span class="form-check-label">{{ __('Apply to all rooms') }}</span>
                             </label>
-                            <a href="#" class="small" data-copy-link>Copy to other rooms</a>
+                            <a href="#" class="small" data-copy-link>{{ __('Copy to other rooms') }}</a>
                         </div>
                     </form>
                 </div>
@@ -192,11 +192,11 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Copy to Other Rooms</h5>
+                    <h5 class="modal-title">{{ __('Copy to Other Rooms') }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <label class="form-label">Select rooms</label>
+                    <label class="form-label">{{ __('Select rooms') }}</label>
                     <select class="form-select" multiple size="6" data-copy-rooms>
                         @foreach ($rooms as $room)
                             @if ((int) $room->id !== (int) $selectedRoomId)
@@ -204,11 +204,11 @@
                             @endif
                         @endforeach
                     </select>
-                    <div class="small text-muted mt-2">Hold Ctrl (Windows) / Cmd (Mac) to select multiple rooms.</div>
+                    <div class="small text-muted mt-2">{{ __('Hold Ctrl (Windows) / Cmd (Mac) to select multiple rooms.') }}</div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" data-copy-rooms-save>Save</button>
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-copy-rooms-save>{{ __('Save') }}</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                 </div>
             </div>
         </div>

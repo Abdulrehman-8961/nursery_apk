@@ -24,6 +24,8 @@
             @enderror
         </div>
 
+        @include('partials.bot_check')
+
         <button type="submit" class="btn btn-primary btn-lg w-100">
             {{ __('Send reset link') }}
         </button>

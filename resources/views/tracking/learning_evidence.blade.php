@@ -3,7 +3,7 @@
 @section('page_heading', 'Learning Evidence')
 
 @php
-    $evidenceDate = fn ($record) => optional($record->recorded_at ?? $record->created_at)->format('d M Y, H:i');
+    $evidenceDate = fn ($record) => optional($record->recorded_at ?? $record->created_at)->format('d/m/Y H:i');
     $childNames = fn ($record) => $record->children->pluck('name')->implode(', ') ?: '—';
     $milestoneLabel = fn ($type) => $milestoneTypes[$type] ?? ($type ? ucwords(str_replace('_', ' ', $type)) : 'Milestone');
     $today = now()->toDateString();
@@ -95,7 +95,7 @@
                                                 <span class="badge bg-secondary">No</span>
                                             @endif
                                         </td>
-                                        <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ route('observations.show', $observation) }}">Open</a></td>
+                                        <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ route('observations.show', $observation) }}">Open observation</a></td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -121,7 +121,7 @@
                                         <td>{{ $milestoneLabel($milestone->milestone_type) }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($milestone->note ?: '—', 80) }}</td>
                                         <td>{{ $milestone->user?->name ?? 'Unknown' }}</td>
-                                        <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ route('milestones.show', $milestone) }}">Open</a></td>
+                                        <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ route('milestones.show', $milestone) }}">Open milestone</a></td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -147,7 +147,7 @@
                                         <td>{{ $document->title ?: ($document->original_name ?: 'Document') }}</td>
                                         <td>{{ $document->user?->name ?? 'Unknown' }}</td>
                                         <td class="text-end text-nowrap">
-                                            <a class="btn btn-outline-primary btn-sm" href="{{ route('documents.show', $document) }}">Open</a>
+                                            <a class="btn btn-outline-primary btn-sm" href="{{ route('documents.show', $document) }}">Open document</a>
                                             @if ($document->file_path)
                                                 <a class="btn btn-outline-secondary btn-sm" href="{{ route('documents.download', $document) }}">Download</a>
                                             @endif
@@ -188,7 +188,7 @@
                 <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="observation_staff_only" value="1"><span class="form-check-label">Staff only</span></label>
                 <div class="mb-0"><label class="form-label">Private notes (staff only)</label><textarea class="form-control" rows="2" name="observation_private_notes"></textarea></div>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save observation</button></div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save observation</button></div>
         </form>
     </div>
 </div>
@@ -218,7 +218,7 @@
                 <div class="mb-3"><label class="form-label">Photos</label><input type="file" class="form-control" name="milestone_images[]" accept="image/*,.heic,.heif" multiple></div>
                 <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="milestone_add_to_portfolio" value="1"><span class="form-check-label">Add to portfolio</span></label>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save milestone</button></div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save milestone</button></div>
         </form>
     </div>
 </div>
@@ -239,7 +239,7 @@
                 <div class="mb-3"><label class="form-label">File</label><input type="file" class="form-control" name="document_file" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx" required><div class="form-text">PDF, image, Word or Excel, up to 10 MB.</div></div>
                 <div class="mb-0"><label class="form-label">Notes</label><textarea class="form-control" rows="3" name="document_notes"></textarea></div>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save document</button></div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save document</button></div>
         </form>
     </div>
 </div>

@@ -36,7 +36,7 @@
 
   <script type="application/ld+json">
   {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "NurseryFlow",
     "applicationCategory": "BusinessApplication",
@@ -681,7 +681,7 @@
 
       <div class="header-actions">
         <a href="{{ url('login') }}" class="btn btn-outline">Sign in</a>
-        <a href="{{ url('register') }}" class="btn btn-primary">Get started</a>
+        <a href="{{ url('register') }}" class="btn btn-primary">Create account</a>
       </div>
     </div>
   </header>
@@ -703,10 +703,9 @@
             platform built to save time and reduce admin.
           </p>
 
+          {{-- Section 5: Sign in and Create account are in the header only; the app download is here only. --}}
           <div class="hero-actions">
-            <a href="{{ url('register') }}" class="btn btn-primary">Create account</a>
-            <a href="{{ url('login') }}" class="btn btn-outline">Sign in</a>
-            <a href="{{ url('nurseryflow.apk') }}" class="btn btn-apk" download>
+            <a href="{{ url('nurseryflow-v5.apk') }}" class="btn btn-apk" download>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3v11"></path>
                 <path d="m7 10 5 5 5-5"></path>
@@ -863,32 +862,6 @@
       </div>
     </section>
 
-    <section class="cta-block">
-      <div class="container">
-        <div class="cta-card">
-          <div class="cta-copy">
-            <h2>Ready to get started with NurseryFlow?</h2>
-            <p>
-              Sign in to your account or create a new one to start managing your nursery
-              in one simple system.
-            </p>
-          </div>
-
-          <div class="cta-actions">
-            <a href="{{ url('register') }}" class="btn btn-primary">Create account</a>
-            <a href="{{ url('login') }}" class="btn btn-outline">Sign in</a>
-            <a href="{{ url('nurseryflow.apk') }}" class="btn btn-apk" download>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v11"></path>
-                <path d="m7 10 5 5 5-5"></path>
-                <path d="M5 21h14"></path>
-              </svg>
-              Download APK
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 
   <footer class="site-footer">
@@ -900,8 +873,6 @@
       <nav class="footer-links" aria-label="Footer navigation">
         <a href="{{ url('privacy') }}">Privacy Policy</a>
         <a href="{{ url('terms') }}">Terms of Use</a>
-        <a href="{{ url('login') }}">Sign in</a>
-        <a href="{{ url('register') }}">Register</a>
       </nav>
     </div>
   </footer>

@@ -29,41 +29,13 @@ class OutingController extends Controller
         $this->middleware(['auth', 'verified', 'nursery.subscription']);
     }
 
+    /** One list of outings; Register, Cards, Risk and Checklist are tabs inside each outing. */
     public function index()
     {
         $nursery = $this->nursery();
-        $outings = $this->outingQuery($nursery->id)->limit(8)->get();
-        $stats = $this->outingStats($nursery->id);
+        $outings = $this->outingQuery($nursery->id)->get();
 
-        return view('outings.index', compact('nursery', 'stats', 'outings'));
-    }
-
-    public function register() { return $this->records('register'); }
-    public function cards() { return $this->records('cards'); }
-    public function checklist() { return $this->records('checklist'); }
-
-    public function riskAssessments()
-    {
-        $nursery = $this->nursery();
-        $items = $this->outingRiskItemsQuery($nursery->id)->orderBy('area')->orderBy('title')->get();
-        $page = [
-            'title' => 'Outing Risk Assessments',
-            'subtitle' => 'Outing-specific risk evidence. Each saved outing can link directly to one active item.',
-            'stats' => [
-                ['label' => 'Outings', 'value' => Outing::where('nursery_id', $nursery->id)->count(), 'hint' => 'Persistent records'],
-                ['label' => 'Outing checks', 'value' => $items->count(), 'hint' => 'Active risk items'],
-                ['label' => 'Children', 'value' => Child::where('nursery_id', $nursery->id)->count(), 'hint' => 'Available attendees'],
-                ['label' => 'Risk sheet', 'value' => 'Linked', 'hint' => 'Main assessment tool'],
-            ],
-            'table_title' => 'Outing risk items', 'table_subtitle' => 'Open the main risk sheet to record checks.',
-            'actions' => [
-                ['label' => 'Risk Assessment Sheet', 'url' => route('risk-assessment.index'), 'class' => 'btn-primary'],
-                ['label' => 'Create Outing', 'url' => route('outings.create'), 'class' => 'btn-outline-primary'],
-            ],
-            'rows' => $items->map(fn ($item) => ['item' => $item->title, 'detail' => $item->area ?: 'Outing', 'status' => 'Active', 'badge' => 'bg-success', 'url' => route('risk-assessment.index'), 'action' => 'Open']),
-        ];
-        $stats = $this->outingStats($nursery->id);
-        return view('outings.section', compact('nursery', 'page', 'stats'));
+        return view('outings.index', ['nursery' => $nursery, 'outings' => $outings, 'checklistLabels' => self::CHECKLIST]);
     }
 
     public function create()
@@ -78,7 +50,7 @@ class OutingController extends Controller
         [$data, $children] = $this->validated($request, $nursery->id);
         $outing = Outing::create(array_merge($data, ['nursery_id' => $nursery->id]));
         $outing->children()->sync($children);
-        return redirect()->route('outings.edit', $outing)->with('status', 'Outing saved and added to Calendar.');
+        return redirect()->route('outings.edit', [$outing, 'tab' => $request->input('tab')])->with('status', 'Outing saved and added to Calendar.');
     }
 
     public function edit(Outing $outing)
@@ -96,7 +68,7 @@ class OutingController extends Controller
         [$data, $children] = $this->validated($request, $nursery->id);
         $outing->update($data);
         $outing->children()->sync($children);
-        return back()->with('status', 'Outing updated.');
+        return redirect()->route('outings.edit', [$outing, 'tab' => $request->input('tab')])->with('status', 'Outing updated.');
     }
 
     public function destroy(Outing $outing)
@@ -104,7 +76,7 @@ class OutingController extends Controller
         $nursery = $this->nursery();
         $this->authorizeOuting($outing, $nursery->id);
         $outing->delete();
-        return redirect()->route('outings.register')->with('status', 'Outing removed.');
+        return redirect()->route('outings.index')->with('status', 'Outing removed.');
     }
 
     public function downloadRegister(Outing $outing)
@@ -121,13 +93,6 @@ class OutingController extends Controller
         $this->authorizeOuting($outing, $nursery->id);
         $outing->load(['children.room', 'children.doctors', 'staffInCharge', 'riskAssessmentItem']);
         return Pdf::loadView('pdf.outing_card', ['nursery' => $nursery, 'outing' => $outing, 'checklistLabels' => self::CHECKLIST])->setPaper('a4', 'portrait')->download('outing-card-' . $outing->id . '.pdf');
-    }
-
-    private function records(string $section)
-    {
-        $nursery = $this->nursery();
-        $outings = $this->outingQuery($nursery->id)->get();
-        return view('outings.records', ['nursery' => $nursery, 'outings' => $outings, 'section' => $section, 'stats' => $this->outingStats($nursery->id), 'checklistLabels' => self::CHECKLIST]);
     }
 
     private function outingQuery(int $nurseryId)
@@ -171,11 +136,6 @@ class OutingController extends Controller
         $data['checklist'] = $checklist;
         $data['card_details'] = collect($validated['card_details'] ?? [])->map(fn ($value) => trim((string) $value))->all();
         return [$data, $childIds];
-    }
-
-    private function outingStats(int $nurseryId): array
-    {
-        return ['children' => Child::where('nursery_id', $nurseryId)->count(), 'rooms' => Room::where('nursery_id', $nurseryId)->count(), 'outing_risk_items' => $this->outingRiskItemsQuery($nurseryId)->count(), 'outings' => Outing::where('nursery_id', $nurseryId)->count()];
     }
 
     private function outingRiskItemsQuery(int $nurseryId)

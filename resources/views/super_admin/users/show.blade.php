@@ -25,6 +25,15 @@
                         <button type="submit" class="btn btn-sm btn-outline-secondary">Login as user</button>
                     </form>
                 @endif
+                {{-- Section 8: turn off two-step login for someone who lost their phone. --}}
+                @if ($user->hasTwoFactorEnabled() && $user->id !== auth()->id())
+                    <form method="POST" action="{{ route('two-factor.reset', $user) }}"
+                        onsubmit="return confirm('Turn off two-step login for this user?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-warning">Turn off two-step login</button>
+                    </form>
+                @endif
                 @if ($nursery)
                     <a class="btn btn-sm btn-primary" href="{{ route('super_admin.nurseries.show', $nursery) }}">View nursery</a>
                 @endif
@@ -53,16 +62,16 @@
                         @if ($invitation)
                             <div class="mb-2">
                                 <div class="text-muted small">Invited</div>
-                                <div class="fw-semibold">{{ $invitation->created_at?->format('M d, Y g:i A') ?? '-' }}</div>
+                                <div class="fw-semibold">{{ $invitation->created_at?->format('d/m/Y g:i A') ?? '-' }}</div>
                                 <div class="text-muted small">By: {{ $invitation->inviter?->name ?? '-' }} ({{ $invitation->inviter?->email ?? '-' }})</div>
                             </div>
                             <div class="mb-0">
                                 <div class="text-muted small">Joined / Accepted</div>
                                 <div class="fw-semibold">
-                                    {{ $invitation->accepted_at ? $invitation->accepted_at->format('M d, Y g:i A') : 'Not accepted yet' }}
+                                    {{ $invitation->accepted_at ? $invitation->accepted_at->format('d/m/Y g:i A') : 'Not accepted yet' }}
                                 </div>
                                 @if ($invitation->expires_at)
-                                    <div class="text-muted small">Expires: {{ $invitation->expires_at->format('M d, Y g:i A') }}</div>
+                                    <div class="text-muted small">Expires: {{ $invitation->expires_at->format('d/m/Y g:i A') }}</div>
                                 @endif
                             </div>
                         @else
@@ -177,7 +186,7 @@
                                         <tr>
                                             <td class="fw-semibold">{{ $child->name }}</td>
                                             <td class="text-muted">{{ $child->gender ?? '-' }}</td>
-                                            <td class="text-muted">{{ optional($child->date_of_birth)->format('Y-m-d') ?? '-' }}</td>
+                                            <td class="text-muted">{{ optional($child->date_of_birth)->format('d/m/Y') ?? '-' }}</td>
                                             <td class="text-muted">#{{ $child->room_id ?? '-' }}</td>
                                         </tr>
                                     @empty

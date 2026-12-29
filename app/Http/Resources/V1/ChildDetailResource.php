@@ -19,6 +19,8 @@ class ChildDetailResource extends JsonResource
 
         return array_merge((new ChildResource($this->resource))->toArray($request), [
             'profile' => $profile,
+            // Every parent / guardian phone with its "receives text messages" Yes / No.
+            'text_contacts' => $this->textContacts(),
             'collection_photo_url' => PublicFile::url($this->collection_photo_path),
             'immunisation_record_url' => PublicFile::url($this->immunisation_record_path),
             'parent_form_submitted_at' => optional($this->parent_form_submitted_at)->toIso8601String(),

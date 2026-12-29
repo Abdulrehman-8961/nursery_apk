@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
 use App\Models\Nursery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -140,6 +141,13 @@ class NurseryController extends Controller
                 ->with('status', 'Nursery created, but the payment link is no longer active.');
         }
 
+        // New nurseries: add the card on the billing page to start the free month.
+        if ($nursery->billing_enabled && $nursery->canStartTrial()) {
+            return redirect()
+                ->route('billing.subscribe')
+                ->with('status', 'Nursery created. Add your card to start your 1 month free trial.');
+        }
+
         // Nursery setup should always continue to Rooms; billing is enforced later by middleware
         // when/if Super Admin enables billing for this nursery.
         return redirect()->route('rooms.create');
@@ -163,12 +171,6 @@ class NurseryController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('nursery_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
+        return Uploads::store($file, $folder);
     }
 }

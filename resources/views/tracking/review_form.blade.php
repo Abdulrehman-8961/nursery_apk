@@ -18,6 +18,10 @@
     $savedStatus = old('status', $review?->status ?? 'draft');
 @endphp
 <div class="container review-shell">
+    @if(session('print_review_url'))
+        <div class="alert alert-success">{{ session('status') }} If it doesn't start, <a href="{{ session('print_review_url') }}">click here</a>.</div>
+        <script>window.addEventListener('load', function () { window.location.href = @json(session('print_review_url')); });</script>
+    @endif
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
             <span class="hero-tag">Children / Tracking</span>
@@ -47,7 +51,7 @@
                 <div class="col-lg-4">
                     <div class="review-profile">
                         @if($selectedChild?->photo_path)
-                            <img class="review-avatar" src="{{ asset('public/'.$selectedChild->photo_path) }}" alt="{{ $selectedChild->name }}">
+                            <img class="review-avatar" src="{{ \App\Support\Uploads::url($selectedChild->photo_path) }}" alt="{{ $selectedChild->name }}">
                         @else
                             <div class="review-avatar"><i class="fa-solid fa-child-reaching"></i></div>
                         @endif
@@ -57,14 +61,14 @@
                             <select id="review-child-selector" class="form-select @error('child_id') is-invalid @enderror" name="{{ $review ? '' : 'child_id' }}" required @disabled($review)>
                                 <option value="">Choose child</option>
                                 @foreach($children as $option)
-                                    <option value="{{ $option->id }}" data-dob="{{ optional($option->date_of_birth)->format('d M Y') }}" data-room="{{ $option->room?->name ?? 'Not assigned' }}" data-age="{{ $option->date_of_birth ? (int)$option->date_of_birth->diffInMonths(now()).' months' : 'DOB required' }}" @selected($selectedChildId === $option->id)>{{ $option->name }}</option>
+                                    <option value="{{ $option->id }}" data-dob="{{ optional($option->date_of_birth)->format('d/m/Y') }}" data-room="{{ $option->room?->name ?? 'Not assigned' }}" data-age="{{ $option->date_of_birth ? (int)$option->date_of_birth->diffInMonths(now()).' months' : 'DOB required' }}" @selected($selectedChildId === $option->id)>{{ $option->name }}</option>
                                 @endforeach
                             </select>
                             @if($review)<div class="field-hint">The child is locked once a review has been saved.</div>@endif
                         </div>
                     </div>
                 </div>
-                <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Date of birth</label><input id="review-child-dob" class="form-control" value="{{ optional($selectedChild?->date_of_birth)->format('d M Y') ?: 'Not recorded' }}" readonly></div>
+                <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Date of birth</label><input id="review-child-dob" class="form-control" value="{{ optional($selectedChild?->date_of_birth)->format('d/m/Y') ?: 'Not recorded' }}" readonly></div>
                 <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Room</label><input id="review-child-room" class="form-control" value="{{ $selectedChild?->room?->name ?? 'Not assigned' }}" readonly></div>
                 <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Review date <span class="required-dot">*</span></label><input class="form-control" type="date" name="review_date" value="{{ old('review_date', optional($review?->review_date)->format('Y-m-d') ?? now()->toDateString()) }}" required></div>
                 <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Next review due</label><input class="form-control" type="date" name="next_review_due" value="{{ old('next_review_due', optional($review?->next_review_due)->format('Y-m-d')) }}"></div>
@@ -134,8 +138,8 @@
                         <h2 class="h5 fw-bold">My portrait at two</h2>
                         <p class="text-muted small">Add a recent child photo for the review document.</p>
                         <div class="photo-frame mb-3">
-                            @if($review?->photo_path)<img src="{{ asset('public/'.$review->photo_path) }}" alt="Review photo">
-                            @elseif($selectedChild?->photo_path)<img src="{{ asset('public/'.$selectedChild->photo_path) }}" alt="{{ $selectedChild->name }}">
+                            @if($review?->photo_path)<img src="{{ \App\Support\Uploads::url($review->photo_path) }}" alt="Review photo">
+                            @elseif($selectedChild?->photo_path)<img src="{{ \App\Support\Uploads::url($selectedChild->photo_path) }}" alt="{{ $selectedChild->name }}">
                             @else<div class="text-center text-muted"><i class="fa-regular fa-image fa-2x mb-2"></i><br>No photo selected</div>@endif
                         </div>
                         <input class="form-control" type="file" name="review_photo" accept="image/*,.heic,.heif">
@@ -158,6 +162,9 @@
                 <span class="text-muted small">Current status: <strong>{{ ucfirst(str_replace('_', ' ', $savedStatus)) }}</strong></span>
                 <div class="d-flex flex-wrap gap-2">
                     @if($review)<a class="btn btn-outline-secondary" href="{{ route('tracking.reviews.download', $review) }}"><i class="fa-solid fa-print me-1"></i> Print PDF</a>@endif
+                    {{-- Save & Print PDF: saves (keeps the current status, draft for a new review) then downloads the PDF. --}}
+                    <input type="hidden" name="after_save" value="">
+                    <button class="btn btn-outline-secondary" type="submit" name="status" value="{{ $review?->status ?? 'draft' }}" onclick="this.form.elements['after_save'].value='print'"><i class="fa-solid fa-file-pdf me-1"></i> Save &amp; Print PDF</button>
                     <button class="btn btn-outline-primary" type="submit" name="status" value="draft"><i class="fa-regular fa-floppy-disk me-1"></i> Save Draft</button>
                     <button class="btn btn-primary" type="submit" name="status" value="completed"><i class="fa-solid fa-check me-1"></i> Complete Review</button>
                 </div>

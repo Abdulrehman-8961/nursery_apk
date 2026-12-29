@@ -57,7 +57,7 @@
                             <div class="logo-card">
                                 <div class="logo-preview">
                                     @if ($user->profile_image_path)
-                                        <img src="{{ asset('public/' . $user->profile_image_path) }}" alt="Profile image">
+                                        <img src="{{ \App\Support\Uploads::url($user->profile_image_path) }}" alt="Profile image">
                                     @else
                                         <span>Upload a profile photo</span>
                                     @endif
@@ -78,6 +78,8 @@
                     </div>
                 </form>
             </div>
+
+            @include('profile.partials.two-factor', ['user' => $user])
         </div>
     </div>
 </div>

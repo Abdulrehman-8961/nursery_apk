@@ -17,6 +17,8 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'nursery_id' => $this->nursery_id,
             'email_verified' => $this->hasVerifiedEmail(),
+            // Section 8: two-step login (authenticator app) is on for this account.
+            'two_factor_enabled' => $this->hasTwoFactorEnabled(),
             'profile_image_url' => PublicFile::url($this->profile_image_path),
             'created_at' => optional($this->created_at)->toIso8601String(),
         ];

@@ -13,5 +13,7 @@ class VerifyCsrfToken extends Middleware
      */
     protected $except = [
         '/square/webhook',
+        '/square/parent-webhook/*',
+        '/gocardless/parent-webhook/*',
     ];
 }

@@ -16,7 +16,7 @@
 <body>
     {{-- Same sections and columns as the website's Print Customisation page (sent from the app). --}}
     <h1>{{ $nursery->name }}</h1>
-    <div class="muted">Print pack · {{ \Carbon\Carbon::parse($pack['date'])->format('d M Y') }}</div>
+    <div class="muted">Print pack · {{ \Carbon\Carbon::parse($pack['date'])->format('d/m/Y') }}</div>
 
     @foreach ($pack['sections'] as $section)
         <h2>{{ $section['title'] }}</h2>

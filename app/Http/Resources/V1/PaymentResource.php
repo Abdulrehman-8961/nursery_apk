@@ -20,6 +20,8 @@ class PaymentResource extends JsonResource
             'card_last4' => $this->card_last4,
             'paid_at' => optional($this->paid_at)->toIso8601String(),
             'receipt_url' => $this->receipt_url,
+            // The website's Transaction column.
+            'transaction_id' => $this->gateway_transaction_id ?: $this->gateway_payment_id ?: $this->charge_id ?: $this->payment_intent_id,
         ];
     }
 }

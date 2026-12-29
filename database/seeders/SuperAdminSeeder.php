@@ -10,14 +10,13 @@ use Illuminate\Support\Str;
 class SuperAdminSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
-     *
-     * @return void
+     * Creates or updates the super admin from .env. There is no default email or password:
+     * the seeder stops with an error when SUPER_ADMIN_EMAIL or SUPER_ADMIN_PASSWORD is missing.
      */
     public function run()
     {
-        $email = env('SUPER_ADMIN_EMAIL', 'superadmin@gmail.com');
-        $password = env('SUPER_ADMIN_PASSWORD', 'admin123');
+        $email = SeederGuard::requireEnv('SUPER_ADMIN_EMAIL');
+        $password = SeederGuard::requireStrongPassword('SUPER_ADMIN_PASSWORD');
         $name = env('SUPER_ADMIN_NAME', 'Super Admin');
 
         User::updateOrCreate(

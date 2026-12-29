@@ -1,0 +1,578 @@
+/*
+ * Section 6: phone and tablet layout.
+ * Loaded last (end of layouts/app.blade.php) so it wins over app.css and home-dashboard.css.
+ */
+
+/* ---------- All pages: no sideways page scroll ---------- */
+/* A flex item never shrinks below its content (min-width: auto), so one wide table made the whole
+   page scroll sideways and pushed the sidebar off the left. The dashboard already had this rule
+   (home-dashboard.css, :has(.nf-reference-dashboard)); now every page does. Wide tables scroll
+   inside their own .table-responsive box instead. */
+.dashboard-main,
+.dashboard-content {
+  min-width: 0;
+}
+/* The sidebar keeps its width (260px, or 92px collapsed); it used to get squeezed and cut its menu. */
+.dashboard-sidebar {
+  flex-shrink: 0;
+}
+
+/* ---------- All pages: top bar ---------- */
+/* Laid out like the dashboard: search on the left, "+ New" and the profile on the right.
+   (A <script> sits between .topbar-tools and .topbar-actions, so app.css's "+" rule never matched.) */
+.dashboard-topbar .topbar-tools ~ .topbar-actions {
+  margin-left: 0;
+}
+.dashboard-topbar .topbar-tools {
+  margin-left: auto;
+  margin-right: 0.75rem;
+}
+.dashboard-topbar:not(:has(.home-reference-topbar)) {
+  min-height: 67px;
+  padding: 0 20px;
+}
+/* Other pages: the tools fill the bar; search is first (left), "+ New" is pushed right. */
+.dashboard-topbar:not(:has(.home-reference-topbar)) .topbar-tools {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 16px;
+}
+.dashboard-topbar:not(:has(.home-reference-topbar)) .topbar-tools > .dropdown {
+  margin-left: auto;
+}
+/* Same search box as the dashboard's (home.css .home-reference-search). */
+.dashboard-topbar .topbar-search {
+  width: min(460px, 100%);
+}
+.dashboard-topbar .topbar-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-left: 34px;
+  border: 1px solid #d9e1e7;
+  border-radius: 6px;
+  color: #17233b;
+  background: #fbfcfd;
+  font-size: 13px;
+}
+.dashboard-topbar .topbar-search input::placeholder {
+  color: #718096;
+}
+.dashboard-topbar .topbar-search input:focus {
+  border-color: #8fcdb6;
+  box-shadow: 0 0 0 3px rgba(16, 150, 99, .1);
+}
+.dashboard-topbar .topbar-search > i {
+  left: 13px;
+  color: #64748b;
+}
+
+@media (max-width: 767.98px) {
+  /* Phones: menu and search icon on the left, "+ New" and profile on the right, one row. */
+  .dashboard-topbar:not(:has(.home-reference-topbar)) {
+    padding: 0 1rem;
+  }
+
+  .dashboard-topbar:not(:has(.home-reference-topbar)) .topbar-tools {
+    margin-left: 6px;
+    margin-right: 0.5rem;
+  }
+
+  .dashboard-content {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+/* ---------- All pages: section headers ---------- */
+@media (max-width: 767.98px) {
+  /* Title on its own line, buttons underneath and allowed to wrap. */
+  .section-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .section-header > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .section-header > :not(:first-child) {
+    display: flex;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  .section-header > form > * {
+    min-width: 0;
+  }
+
+  /* Button rows inside cards wrap instead of running off the edge (e.g. Daily Log "Reset"). */
+  .section-card .d-flex.gap-2:not(.flex-nowrap):not(.flex-column),
+  .nf-filter-actions {
+    flex-wrap: wrap;
+  }
+
+  .nf-filter-actions {
+    justify-content: flex-start !important;
+  }
+
+  .nf-filter-actions > .btn {
+    flex: 1 1 auto;
+  }
+
+  .section-card {
+    padding: 1rem;
+  }
+}
+
+/* ---------- Dashboard ---------- */
+/* Tablet and up: the ratio text wraps instead of being cut off ("Ratio Revi..."). */
+.nf-reference-dashboard .nf-stat-ratio .nf-stat-body,
+.nf-reference-dashboard .nf-stat-ratio .nf-stat-value,
+.nf-reference-dashboard .nf-stat-ratio .nf-stat-label {
+  min-width: 0;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+}
+
+.nf-reference-dashboard .nf-reference-summary .nf-stat-ratio {
+  height: auto !important;
+  min-height: 64px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+@media (max-width: 575.98px) {
+  /* Phone: three key numbers in one row, then the sign-in buttons in one row. */
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  /* The ratio box is left out on phones; a ratio problem shows as the red banner at the top. */
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-ratio {
+    display: none !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card {
+    height: auto !important;
+    min-height: 0;
+    padding: 8px 6px !important;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card .nf-stat-icon {
+    display: none !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-body {
+    align-items: center;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-value {
+    font-size: 20px;
+    line-height: 1.1;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-label {
+    font-size: 11px;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+    grid-column: auto !important;
+    height: auto !important;
+    min-height: 56px;
+    padding: 8px 4px !important;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px !important;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button i {
+    font-size: 18px;
+  }
+
+  /* Compact child grid: three children per row with smaller photos. */
+  .nf-reference-dashboard .nf-overview-card:not(.is-list-view) .nf-children-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .nf-reference-dashboard .nf-overview-card:not(.is-list-view) .nf-child-photo {
+    height: 76px !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+  }
+
+  .nf-reference-dashboard .nf-overview-card:not(.is-list-view) .nf-child-card {
+    min-width: 0;
+  }
+
+  .nf-reference-dashboard .nf-overview-card:not(.is-list-view) .nf-child-card :is(h3, h4, .nf-child-name) {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Tablet: the four numbers in one row, then Child Sign In, Child Sign Out and Staff Sign In / Out in one row. */
+@container home-dashboard (min-width: 500px) and (max-width: 1049.98px) {
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card {
+    grid-column: span 3 !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+    grid-column: span 4 !important;
+  }
+}
+
+/* ---------- Tablet bottom bar (dashboard) ---------- */
+.nf-tablet-bar {
+  display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .nf-tablet-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: #ffffff;
+    border-top: 1px solid rgba(31, 42, 55, 0.12);
+    box-shadow: 0 -6px 20px rgba(20, 33, 45, 0.08);
+  }
+
+  .nf-tablet-bar button {
+    flex: 1 1 0;
+    max-width: 160px;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: #f1f5f4;
+    color: var(--nursery-ink);
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+
+  .nf-tablet-bar button:hover,
+  .nf-tablet-bar button:focus-visible {
+    background: #e3f1ee;
+    color: var(--nursery-primary-dark);
+  }
+
+  .nf-tablet-bar button i {
+    font-size: 1.25rem;
+  }
+
+  /* Keep the last part of the dashboard visible above the bar. */
+  body:has(.nf-tablet-bar) .dashboard-content {
+    padding-bottom: 6rem;
+  }
+
+  .home-action-rail.is-highlighted {
+    outline: 3px solid var(--nursery-primary);
+    outline-offset: 4px;
+    border-radius: 12px;
+  }
+}
+
+/* When the side menu is showing (992px and up), the bar starts where the menu ends. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .nf-tablet-bar {
+    left: 260px;
+  }
+
+  body:has(.dashboard-shell.is-collapsed) .nf-tablet-bar {
+    left: 92px;
+  }
+}
+
+/* ---------- Dashboard summary row (desktop) ---------- */
+/* Four numbers, then Child Sign In / Child Sign Out / Staff Sign In / Out filling the row to the right edge. */
+@container home-dashboard (min-width: 1050px) {
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(3, minmax(132px, 1.2fr)) !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card,
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+    grid-column: auto !important;
+  }
+}
+
+/* Sign button colours (fix list, section 5): green to sign in, orange to sign out (signing out is
+   normal, so not danger red), blue for staff. */
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button.sign-in {
+  background: #138a63;
+}
+
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button.sign-out {
+  background: #c2620a;
+}
+
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button:hover,
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button:focus-visible {
+  filter: brightness(0.94);
+  color: #fff;
+}
+
+/* ---------- Summary row with "Absent today" (5 numbers + 3 smaller buttons) ---------- */
+.nf-reference-dashboard .nf-reference-summary .nf-stat-absent .nf-stat-icon {
+  background: #fff1f1 !important;
+  color: #d64545;
+}
+
+.nf-reference-dashboard .nf-reference-summary .nf-stat-staff .nf-stat-icon {
+  background: #eef6fc !important;
+}
+
+/* Smaller sign buttons: narrower, smaller icon and text. */
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+  min-width: 0 !important;
+  padding: 0 8px !important;
+  gap: 6px;
+  font-size: 11px !important;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button i {
+  font-size: 17px !important;
+}
+
+/* Desktop: five numbers, then the three buttons a little narrower than before. */
+@container home-dashboard (min-width: 1050px) {
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(3, minmax(108px, 0.85fr)) !important;
+  }
+}
+
+/* Tablet: five numbers in one row, the three buttons in the next. */
+@container home-dashboard (min-width: 500px) and (max-width: 1049.98px) {
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(30, minmax(0, 1fr)) !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card {
+    grid-column: span 6 !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+    grid-column: span 10 !important;
+    height: 52px !important;
+  }
+}
+
+/* Phone: four numbers in one row (ratio shows as the red banner), the three buttons in the next. */
+@media (max-width: 575.98px) {
+  .nf-reference-dashboard .nf-stats-grid.nf-reference-summary {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-card {
+    grid-column: span 3 !important;
+    padding: 8px 2px !important;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-value {
+    font-size: 18px;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-stat-label {
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+
+  .nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button {
+    grid-column: span 4 !important;
+    min-height: 50px;
+  }
+}
+
+/* ---------- Top bar: one size and style for every control ---------- */
+/* Date/time in one soft pill; bell, "+ New", staff list and profile all 38px tall with the same rounding. */
+.dashboard-topbar {
+  --nf-topbar-h: 38px;
+  --nf-topbar-radius: 10px;
+  gap: 10px;
+}
+
+.dashboard-topbar .home-reference-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--nf-topbar-h);
+  padding: 0 12px;
+  border: 1px solid #e3e8e6;
+  border-radius: var(--nf-topbar-radius);
+  background: #f7faf9;
+  white-space: nowrap;
+}
+
+.dashboard-topbar .home-reference-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 10px;
+  border-left: 1px solid #dfe5e3;
+}
+
+.dashboard-topbar .home-reference-time small {
+  color: var(--nursery-muted);
+}
+
+/* Icon buttons: bell and staff list look the same (white, light outline). */
+.dashboard-topbar .home-reference-alerts,
+.dashboard-topbar .topbar-actions .icon-button {
+  width: var(--nf-topbar-h) !important;
+  height: var(--nf-topbar-h) !important;
+  flex: 0 0 var(--nf-topbar-h) !important;
+  min-width: 0 !important;
+  display: inline-grid !important;
+  place-items: center;
+  padding: 0 !important;
+  border: 1px solid #e3e8e6 !important;
+  border-radius: var(--nf-topbar-radius) !important;
+  background: #ffffff !important;
+  color: var(--nursery-ink) !important;
+  box-shadow: none !important;
+  font-size: 15px;
+}
+
+.dashboard-topbar .home-reference-alerts:hover,
+.dashboard-topbar .topbar-actions .icon-button:hover,
+.dashboard-topbar .topbar-actions .icon-button[aria-expanded="true"] {
+  border-color: var(--nursery-primary) !important;
+  color: var(--nursery-primary-dark) !important;
+  background: #f1f8f6 !important;
+}
+
+/* "+ New": same height and rounding, no heavy shadow. */
+.dashboard-topbar [data-new-menu] {
+  height: var(--nf-topbar-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: var(--nf-topbar-radius) !important;
+  box-shadow: none !important;
+  font-weight: 700;
+}
+
+/* Profile: a 34px avatar and a small arrow, the same 38px tall as the rest. */
+.dashboard-topbar .topbar-actions {
+  gap: 10px;
+}
+
+.dashboard-topbar .user-menu {
+  height: var(--nf-topbar-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 2px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+}
+
+.dashboard-topbar .user-menu:hover,
+.dashboard-topbar .user-menu[aria-expanded="true"] {
+  border-color: #e3e8e6 !important;
+  background: #f7faf9;
+}
+
+.dashboard-topbar .user-menu .user-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 14px;
+}
+
+.dashboard-topbar .user-menu::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -3px 2px 0 0;
+  border-right: 2px solid #6b7280;
+  border-bottom: 2px solid #6b7280;
+  transform: rotate(45deg);
+}
+
+.dashboard-topbar .home-reference-search input,
+.dashboard-topbar .topbar-search input {
+  height: var(--nf-topbar-h);
+  border-radius: var(--nf-topbar-radius);
+}
+
+/* Below 992px the date and time stay hidden (as before), so the search, bell, "+ New" and profile fit. */
+@media (max-width: 991.98px) {
+  .dashboard-topbar .home-reference-date {
+    display: none !important;
+  }
+}
+
+/* Phones: "+ New" shows just the plus and the profile drops its arrow, so every top bar button fits. */
+@media (max-width: 575.98px) {
+  .dashboard-topbar [data-new-menu] {
+    width: var(--nf-topbar-h);
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .dashboard-topbar [data-new-menu] .topbar-new-label,
+  .dashboard-topbar [data-new-menu]::after {
+    display: none !important;
+  }
+
+  .dashboard-topbar .user-menu {
+    padding: 0 !important;
+    gap: 0;
+  }
+
+  .dashboard-topbar .user-menu::after {
+    display: none !important;
+  }
+
+  .dashboard-topbar .home-reference-topbar,
+  .dashboard-topbar .topbar-tools,
+  .dashboard-topbar .topbar-actions {
+    gap: 6px !important;
+  }
+
+  .dashboard-topbar .home-reference-search {
+    min-width: 38px;
+  }
+}
+
+/* The menu button (tablets and phones) keeps the same 38px size and never gets squeezed. */
+.dashboard-topbar > .icon-button {
+  flex: 0 0 var(--nf-topbar-h) !important;
+  width: var(--nf-topbar-h) !important;
+  height: var(--nf-topbar-h) !important;
+  padding: 0 !important;
+  border-radius: var(--nf-topbar-radius) !important;
+}

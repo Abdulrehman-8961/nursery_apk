@@ -7,7 +7,7 @@
     $calendarEventPayload = $calendarItems->map(fn ($event) => [
         'key' => $event['key'],
         'date' => $event['date']->format('Y-m-d'),
-        'date_label' => $event['date']->format('d M Y'),
+        'date_label' => $event['date']->format('d/m/Y'),
         'title' => $event['title'],
         'description' => $event['description'] ?: 'No additional details provided.',
         'category' => str_replace('_', ' ', ucfirst($event['category'] ?: 'general')),
@@ -53,7 +53,7 @@
             @endphp
             @if ($dateEvents->isNotEmpty())
                 <button type="button" class="{{ $dayClasses }}" data-calendar-date="{{ $dateKey }}"
-                    aria-label="View tasks for {{ $date->format('d M Y') }}">
+                    aria-label="View tasks for {{ $date->format('d/m/Y') }}">
                     <span class="nf-dashboard-calendar-day-number">{{ $date->day }}</span>
                     <span class="nf-dashboard-calendar-events">
                         @foreach ($dateEvents->take(2) as $event)

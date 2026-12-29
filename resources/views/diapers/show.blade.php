@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Diaper Details')
+@section('page_heading', 'Nappy Details')
 
 @section('content')
 <div class="section-card">
     <div class="section-header">
         <div>
-            <h2 class="section-title">Diaper</h2>
+            <h2 class="section-title">Nappy</h2>
             <p class="section-subtitle">{{ $diaper->room?->name ?? 'All rooms' }}</p>
         </div>
     </div>
@@ -31,8 +31,8 @@
             @php
                 $options = [];
                 if ($diaper->open_air_accident) $options[] = 'Open-Air Accident';
-                if ($diaper->diaper_cream) $options[] = 'Diaper Cream';
-                if ($diaper->diaper_leak) $options[] = 'Diaper Leak';
+                if ($diaper->diaper_cream) $options[] = 'Nappy Cream';
+                if ($diaper->diaper_leak) $options[] = 'Nappy Leak';
             @endphp
             {{ $options ? implode(', ', $options) : 'None' }}
         </div>
@@ -48,7 +48,7 @@
             <strong>Stool:</strong>
             <div class="mt-2">
                 Consistency: {{ $diaper->stool_consistency ?? 'N/A' }}<br>
-                Color: {{ $diaper->stool_color ?? 'N/A' }}
+                Colour: {{ $diaper->stool_color ?? 'N/A' }}
             </div>
         </div>
     @endif
@@ -58,8 +58,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($diaper->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="diaper-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Diaper attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="diaper-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Nappy attachment">
                     </a>
                 @endforeach
             </div>

@@ -16,7 +16,6 @@
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.reviews.history', ['type' => '27_month']) }}">View history</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('children.records.all-about-me') }}">All About Me</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.learning-evidence') }}">Learning Evidence</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.index') }}">Tracking Overview</a>
             </div>
         </div>
 
@@ -80,14 +79,14 @@
                             <tr>
                                 <td class="fw-semibold">{{ $child->name }}</td>
                                 <td>{{ $child->room?->name ?? 'No room' }}</td>
-                                <td>{{ optional($child->date_of_birth)->format('d M Y') ?: 'Missing' }}</td>
+                                <td>{{ optional($child->date_of_birth)->format('d/m/Y') ?: 'Missing' }}</td>
                                 <td>{{ $row['age_months'] === null ? 'Unknown' : $row['age_months'] . ' months' }}</td>
                                 <td><span class="badge {{ $row['badge_class'] }}">{{ $row['status'] }}</span></td>
                                 <td>
                                     <div class="d-flex flex-wrap justify-content-end gap-1">
-                                        <a class="btn btn-outline-primary btn-sm" href="{{ route('children.edit', $child) }}?tab=getting-to-know">All About Me</a>
+                                        <a class="btn btn-outline-primary btn-sm" href="{{ route('children.edit', $child) }}?tab=getting-to-know">Child profile</a>
                                         <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.learning-evidence') }}">Evidence</a>
-                                        @if($row['latest_review'])<a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.reviews.download',$row['latest_review']) }}">Print</a><a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.reviews.edit',$row['latest_review']) }}">Edit latest</a>@endif
+                                        @if($row['latest_review'])<a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.reviews.download',$row['latest_review']) }}"><i class="fa-solid fa-print me-1"></i>Print / PDF</a><a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.reviews.edit',$row['latest_review']) }}">Edit latest</a>@endif
                                         <a class="btn btn-primary btn-sm" href="{{ route('tracking.reviews.create',['child_id'=>$child->id,'type'=>'27_month']) }}">New review</a>
                                         <a class="btn btn-outline-dark btn-sm" href="{{ route('tracking.reviews.history',['child_id'=>$child->id,'type'=>'27_month']) }}">History</a>
                                     </div>

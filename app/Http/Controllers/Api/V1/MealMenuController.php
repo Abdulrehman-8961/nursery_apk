@@ -7,7 +7,9 @@ use App\Http\Controllers\NurseryMenuController;
 use App\Models\Child;
 use App\Models\ChildMenuPlan;
 use App\Models\NurseryMenu;
+use App\Models\NurseryMenuTemplate;
 use App\Support\Api\ApiResponse;
+use App\Support\MenuLayout;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -32,6 +34,28 @@ class MealMenuController extends ApiController
         return ApiResponse::success($this->weekPayload($this->weekStart($request->input('week_start'))));
     }
 
+    /** The website's "Print menu" button: the week's menu grid as a PDF. */
+    public function pdf(Request $request)
+    {
+        $request->validate(['week_start' => ['nullable', 'date_format:Y-m-d']]);
+        $weekStart = $this->weekStart($request->input('week_start'));
+        $menu = $this->menuFor($weekStart);
+        $grid = MenuLayout::forMenu($menu);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.meal_menu', [
+            'nursery' => $this->nursery(),
+            'title' => strtoupper($menu?->title ?? 'Weekly Menu'),
+            'meta' => 'Week starting ' . $weekStart->format('d/m/Y'),
+            'layout' => $grid['layout'],
+            'cells' => $grid['cells'],
+            'notes' => $menu?->notes,
+        ])->setPaper('a4', 'landscape')->download('weekly-menu-' . $weekStart->toDateString() . '.pdf');
+    }
+
+    /**
+     * Body: title, week_start, notes, meals[day][meal_type]. A week with custom columns also
+     * sends layout {days, meals: [column names]} and meals[day][column index].
+     */
     public function save(Request $request)
     {
         $validated = $request->validate([
@@ -41,6 +65,11 @@ class MealMenuController extends ApiController
             'meals.*' => ['nullable', 'array'],
             'meals.*.*' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'layout' => ['nullable', 'array'],
+            'layout.days' => ['required_with:layout', 'array', 'min:1'],
+            'layout.days.*' => ['string', 'in:' . implode(',', MenuLayout::WEEK_DAYS)],
+            'layout.meals' => ['required_with:layout', 'array', 'min:1', 'max:' . MenuLayout::MAX_MEALS],
+            'layout.meals.*' => ['nullable', 'string', 'max:60'],
         ]);
 
         $result = $this->forwarder()->call(NurseryMenuController::class, 'save', $validated);
@@ -105,32 +134,145 @@ class MealMenuController extends ApiController
         return ApiResponse::success(null, 'Menu plan removed.');
     }
 
+    // ---------- Menu templates (Weekly Menu > Menu templates folder) ----------
+
+    public function templates()
+    {
+        return ApiResponse::success([
+            'week_days' => MenuLayout::WEEK_DAYS,
+            'max_meals' => MenuLayout::MAX_MEALS,
+            'standard_layout' => MenuLayout::standard(),
+            'templates' => $this->templateQuery()->orderBy('name')->get()->map(fn (NurseryMenuTemplate $t) => $this->templatePayload($t))->values(),
+        ]);
+    }
+
+    /** Body: name, layout {days, meals: [column names]}, meals[day][column index], notes. */
+    public function storeTemplate(Request $request)
+    {
+        $template = new NurseryMenuTemplate(['nursery_id' => $this->nursery()->id]);
+        $this->fillTemplate($template, $request);
+
+        return ApiResponse::created($this->templatePayload($template), 'Menu template saved.');
+    }
+
+    public function updateTemplate(Request $request, NurseryMenuTemplate $template)
+    {
+        $this->ensureTemplate($template);
+        $this->fillTemplate($template, $request);
+
+        return ApiResponse::success($this->templatePayload($template->fresh()), 'Menu template updated.');
+    }
+
+    public function destroyTemplate(NurseryMenuTemplate $template)
+    {
+        $this->ensureTemplate($template);
+        $template->delete();
+
+        return ApiResponse::success(null, 'Menu template removed.');
+    }
+
+    /** "Use for this week". Body: week_start. Returns that week's menu. */
+    public function applyTemplate(Request $request, NurseryMenuTemplate $template)
+    {
+        $this->ensureTemplate($template);
+        $validated = $request->validate(['week_start' => ['required', 'date_format:Y-m-d']]);
+        $weekStart = $this->weekStart($validated['week_start']);
+        MenuLayout::applyTemplate($template, $weekStart->toDateString());
+
+        return ApiResponse::success($this->weekPayload($weekStart), 'Template used for this week.');
+    }
+
+    public function templatePdf(NurseryMenuTemplate $template)
+    {
+        $this->ensureTemplate($template);
+        $grid = MenuLayout::forTemplate($template);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.meal_menu', [
+            'nursery' => $this->nursery(),
+            'title' => strtoupper($template->name),
+            'meta' => 'Menu template',
+            'layout' => $grid['layout'],
+            'cells' => $grid['cells'],
+            'notes' => $template->notes,
+        ])->setPaper('a4', 'landscape')->download((\Illuminate\Support\Str::slug($template->name) ?: 'menu-template') . '.pdf');
+    }
+
+    private function fillTemplate(NurseryMenuTemplate $template, Request $request): void
+    {
+        $validated = $request->validate(['name' => ['required', 'string', 'max:255']] + MenuLayout::rules());
+        $grid = MenuLayout::fromInput($validated['layout'], $validated['meals'] ?? []);
+        $template->fill([
+            'name' => $validated['name'],
+            'layout' => $grid['layout'],
+            'meals' => $grid['cells'],
+            'notes' => $validated['notes'] ?? null,
+        ])->save();
+    }
+
+    private function templatePayload(NurseryMenuTemplate $template): array
+    {
+        $grid = MenuLayout::forTemplate($template);
+
+        return [
+            'id' => $template->id,
+            'name' => $template->name,
+            'layout' => $grid['layout'],
+            'meals' => $grid['cells'],
+            'notes' => $template->notes,
+            'updated_at' => optional($template->updated_at)->toIso8601String(),
+        ];
+    }
+
+    private function templateQuery()
+    {
+        return NurseryMenuTemplate::where('nursery_id', $this->nursery()->id);
+    }
+
+    private function ensureTemplate(NurseryMenuTemplate $template): void
+    {
+        abort_unless((int) $template->nursery_id === $this->nursery()->id, 404);
+    }
+
+    private function menuFor(Carbon $weekStart): ?NurseryMenu
+    {
+        return NurseryMenu::with('days')
+            ->where('nursery_id', $this->nursery()->id)
+            ->whereDate('week_start', $weekStart->toDateString())
+            ->first();
+    }
+
+    /**
+     * days / meal_types / meal_labels describe the week's grid. A standard week keeps the
+     * breakfast...tea keys (older app versions); a custom week uses column indexes "0", "1"...
+     */
     private function weekPayload(Carbon $weekStart): array
     {
         $nurseryId = $this->nursery()->id;
-        $menu = NurseryMenu::with('days')
-            ->where('nursery_id', $nurseryId)
-            ->whereDate('week_start', $weekStart->toDateString())
-            ->first();
-        $days = $menu?->days?->keyBy('day') ?? collect();
+        $menu = $this->menuFor($weekStart);
+        $grid = MenuLayout::forMenu($menu);
+        $custom = !MenuLayout::isStandard($grid['layout']);
+        $keys = $custom ? array_map('strval', array_keys($grid['layout']['meals'])) : self::MEAL_TYPES;
 
         return [
             'week_start' => $weekStart->toDateString(),
-            'days' => self::DAYS,
-            'meal_types' => self::MEAL_TYPES,
+            'days' => $grid['layout']['days'],
+            'meal_types' => $keys,
+            'meal_labels' => $grid['layout']['meals'],
+            'custom_layout' => $custom,
             'menu' => $menu ? [
                 'id' => $menu->id,
                 'title' => $menu->title,
                 'notes' => $menu->notes,
-                'meals' => collect(self::DAYS)->mapWithKeys(fn ($day) => [
-                    $day => collect(self::MEAL_TYPES)->mapWithKeys(fn ($meal) => [$meal => $days->get($day)?->{$meal} ?: null])->all(),
+                'meals' => collect($grid['layout']['days'])->mapWithKeys(fn ($day) => [
+                    $day => collect($keys)->mapWithKeys(fn ($key, $index) => [$key => ($grid['cells'][$day][$index] ?? '') ?: null])->all(),
                 ])->all(),
             ] : null,
+            'templates' => $this->templateQuery()->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values(),
             'saved_weeks' => NurseryMenu::where('nursery_id', $nurseryId)
                 ->orderByDesc('week_start')
                 ->orderByDesc('id')
-                ->get(['id', 'title', 'week_start'])
-                ->map(fn (NurseryMenu $saved) => ['id' => $saved->id, 'title' => $saved->title, 'week_start' => optional($saved->week_start)->toDateString()])
+                ->get(['id', 'title', 'week_start', 'updated_at'])
+                ->map(fn (NurseryMenu $saved) => ['id' => $saved->id, 'title' => $saved->title, 'week_start' => optional($saved->week_start)->toDateString(), 'updated_at' => optional($saved->updated_at)->toIso8601String()])
                 ->values(),
         ];
     }

@@ -508,11 +508,11 @@ class CustomizeLabelsController extends Controller
                 'labels' => [
                     'Milk',
                     'Formula',
-                    'Diapers',
+                    'Nappies',
                     'Blanket',
                     'Bib',
                     'Clothes',
-                    'Diaper Cream',
+                    'Nappy Cream',
                     'Pacifier',
                     'Blankie',
                     'Sunblock',
@@ -522,7 +522,7 @@ class CustomizeLabelsController extends Controller
         }
         if ($actionKey === 'behavior') {
             return [
-                'title' => 'Behavior',
+                'title' => 'Behaviour',
                 'labels' => [
                     ['title' => 'Uh-oh!', 'color' => '#ef4444'],
                     ['title' => 'Warning', 'color' => '#f97316'],

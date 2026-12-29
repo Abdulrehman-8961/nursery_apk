@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\CompliancePolicyController;
+use App\Http\Controllers\ComplianceRiskAssessmentController;
 use App\Http\Requests\Api\V1\ListRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Models\CompliancePolicy;
@@ -15,6 +16,7 @@ use App\Models\Outing;
 use App\Models\SafeguardingConcern;
 use App\Support\Api\ApiResponse;
 use App\Support\Api\ComplianceForms;
+use App\Support\Api\ComplianceListPages;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -43,18 +45,39 @@ class ComplianceController extends ApiController
     {
         abort_if($resource === 'risk-items' && $request->user()->role !== 'nursery', 403);
         [$model, $orderBy] = $this->resolve($resource);
-        $filters = $request->validated();
+        // The website's list filters: form type, assessment frequency and drill dates.
+        $filters = $request->validated() + $request->validate([
+            'record_type' => ['nullable', 'in:accident,incident,existing_injury'],
+            'frequency' => ['nullable', 'in:daily,weekly,monthly,annual,additional'],
+            'due' => ['nullable', 'boolean'],
+        ]);
 
         $records = $model::query()
+            ->with(ComplianceListPages::with($resource))
             ->where('nursery_id', $this->nursery()->id)
+            // Policies are listed by section, then title, as on the website.
+            ->when($resource === 'policies', fn ($query) => $query->orderBy('category'))
             ->when($resource === 'safeguarding-concerns' && !empty($filters['child_id']), fn ($query) => $query->where('child_id', $filters['child_id']))
             // Only the compliance injury forms, not every incident report log.
             ->when($resource === 'incident-forms', fn ($query) => $query->whereNotNull('form_status')->whereIn('record_type', ['accident', 'incident', 'existing_injury']))
+            ->when($resource === 'incident-forms' && !empty($filters['record_type']), fn ($query) => $query->where('record_type', $filters['record_type']))
+            ->when($resource === 'risk-assessments' && !empty($filters['frequency']), fn ($query) => $query->where('frequency', $filters['frequency']))
+            ->when($resource === 'policies' && $request->boolean('due'), fn ($query) => $query->whereDate('next_review_at', '<=', today()))
+            ->when($resource === 'fire-drills' && !empty($filters['from']), fn ($query) => $query->whereDate('drill_date', '>=', $filters['from']))
+            ->when($resource === 'fire-drills' && !empty($filters['to']), fn ($query) => $query->whereDate('drill_date', '<=', $filters['to']))
             ->orderBy($orderBy, in_array($resource, ['policies', 'risk-items'], true) ? 'asc' : 'desc')
             ->orderByDesc('id')
             ->paginate($request->perPage());
 
-        return ApiResponse::list($records, RecordResource::class, 'OK', ['resource' => $resource]);
+        // Each record also carries the website table's columns and buttons ("web"), and the
+        // list carries the page's heading, stats and buttons ("page").
+        $records->setCollection($records->getCollection()->map(fn (Model $record) => (new RecordResource($record))->resolve()
+            + ['web' => ComplianceListPages::row($resource, $record)]));
+
+        return ApiResponse::list($records, null, 'OK', [
+            'resource' => $resource,
+            'page' => ComplianceListPages::page($resource, $this->nursery(), $filters, $records->total()),
+        ]);
     }
 
     public function show(string $resource, int $id)
@@ -91,6 +114,15 @@ class ComplianceController extends ApiController
         $model = $definition['model'];
         $nurseryId = $this->nursery()->id;
         $lastId = (int) $model::where('nursery_id', $nurseryId)->max('id');
+
+        // As on the website, starting a risk assessment that was already started today
+        // reopens that unfinished one instead of making a copy.
+        $existing = $resource === 'risk-assessments'
+            ? ComplianceRiskAssessmentController::reusableDraft($nurseryId, $this->input($request))
+            : null;
+        if ($existing) {
+            return ApiResponse::success(new RecordResource($existing), 'Carry on with ' . $existing->title . '.');
+        }
 
         $this->forwarder()->call($definition['store'][0], $definition['store'][1], $this->input($request), $request->allFiles());
 

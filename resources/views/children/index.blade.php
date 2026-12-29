@@ -28,7 +28,11 @@
     @if (session('status'))
         <div class="alert alert-success">{{ session('status') }}</div>
     @endif
-    <form method="GET" action="{{ route('children.index') }}" class="section-card mb-3">
+    {{-- Section 6: the list comes first; columns and export sit behind the "Export" button. --}}
+    @php
+        $exportPanelOpen = request()->hasAny(['columns', 'blank_columns']) || $textMessageStatus === 'opted_out';
+    @endphp
+    <form method="GET" action="{{ route('children.index') }}" class="section-card mb-3 collapse {{ $exportPanelOpen ? 'show' : '' }}" id="childrenExportPanel">
         <div class="section-header align-items-start">
             <div>
                 <h2 class="section-title">List of children</h2>
@@ -83,7 +87,34 @@
         <div class="section-header">
             <div>
                 <h2 class="section-title">List of children</h2>
-                <p class="section-subtitle">Open actions to edit a child profile, print the profile form, or print logs.</p>
+                <p class="section-subtitle">Open actions to edit a child profile, open the daily log, print the profile form, or print logs.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#childrenExportPanel"
+                    aria-controls="childrenExportPanel" aria-expanded="{{ $exportPanelOpen ? 'true' : 'false' }}">
+                    <i class="fa-solid fa-file-export me-1"></i>Export
+                </button>
+                <a class="btn btn-primary btn-sm" href="{{ route('reports.child-logs.index') }}"><i class="fa-solid fa-book-open me-1"></i>Daily Log</a>
+                {{-- Parent login (section 8): conversations with parents. --}}
+                @php
+                    $parentUnread = \App\Http\Controllers\ParentAccessController::unreadCount();
+                    $registrationNursery = auth()->user()?->nursery ?? auth()->user()?->ownedNursery;
+                    $pendingRegistrations = $registrationNursery ? \App\Services\ChildRegistrations::pendingCount($registrationNursery) : 0;
+                @endphp
+                {{-- New child registrations: the link for new families and the ones waiting for approval. --}}
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('child-registrations.index') }}">
+                    <i class="fa-solid fa-clipboard-user me-1" aria-hidden="true"></i>{{ __('New child registrations') }}@if ($pendingRegistrations > 0) <span class="badge bg-warning text-dark">{{ $pendingRegistrations }}</span>@endif
+                </a>
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('parent-messages.index') }}">
+                    <i class="fa-regular fa-comments me-1" aria-hidden="true"></i>{{ __('Parent messages') }}@if ($parentUnread > 0) <span class="badge bg-danger">{{ $parentUnread }}</span>@endif
+                </a>
+                {{-- Section 8: enquiries, waiting list and occupancy forecast. --}}
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('enquiries.index') }}">
+                    <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i>{{ __('Enquiries & waiting list') }}
+                </a>
+                <a class="btn btn-outline-warning btn-sm" href="{{ route('children.no-text-contacts') }}">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>Contacts not receiving texts ({{ $noTextContactsCount }})
+                </a>
             </div>
         </div>
 
@@ -93,16 +124,21 @@
                 <span class="text-muted small">Add a child to start building room rosters.</span>
             </div>
         @else
+            {{-- Phones (under 768px): only name, room and age, plus the actions menu (client fix list, point 5). --}}
+            @php $phoneColumns = ['child', 'room', 'age']; @endphp
             <div class="table-responsive">
                 <table class="table align-middle">
                     <thead>
                         <tr>
                             @foreach ($selectedColumns as $column)
-                                <th>{{ $availableColumns[$column] ?? \Illuminate\Support\Str::headline($column) }}</th>
+                                <th class="{{ in_array($column, $phoneColumns, true) ? '' : 'd-none d-md-table-cell' }}">{{ $availableColumns[$column] ?? \Illuminate\Support\Str::headline($column) }}</th>
                             @endforeach
                             @foreach ($blankColumns as $blankColumn)
-                                <th>{{ $blankColumn }}</th>
+                                <th class="d-none d-md-table-cell">{{ $blankColumn }}</th>
                             @endforeach
+                            @unless (in_array('age', $selectedColumns, true))
+                                <th class="d-md-none">{{ __('Age') }}</th>
+                            @endunless
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
@@ -111,14 +147,14 @@
                             @php
                                 $about = $child->about_child_details ?? [];
                                 $guardians = $child->parent_guardian_details ?? [];
-                                $childInitial = strtoupper(substr($child->name ?? 'C', 0, 1));
-                                $childPhoto = $child->photo_path ? asset('public/' . $child->photo_path) : null;
+                                $childInitial = $child->initials;
+                                $childPhoto = $child->photoUrl();
                                 $parentTextOptOut = filled($child->parent_phone) && !$child->parent_receives_text_messages;
                                 $emergencyTextOptOut = filled($child->emergency_contact_phone) && !$child->emergency_contact_receives_text_messages;
                             @endphp
                             <tr>
                                 @foreach ($selectedColumns as $column)
-                                    <td>
+                                    <td class="{{ in_array($column, $phoneColumns, true) ? '' : 'd-none d-md-table-cell' }}">
                                         @switch($column)
                                             @case('child')
                                                 <a class="d-flex align-items-center gap-2 text-decoration-none" href="{{ route('children.edit', $child) }}">
@@ -148,10 +184,15 @@
                                                 {{ $child->room?->name ?? 'Unassigned' }}
                                                 @break
                                             @case('date_of_birth')
-                                                {{ $child->date_of_birth?->format('M d, Y') ?? '—' }}
+                                                {{ $child->date_of_birth?->format('d/m/Y') ?? '—' }}
                                                 @break
                                             @case('age')
-                                                {{ $child->age ?: '—' }}
+                                                @php $listAge = \App\Support\ChildAge::label($child); @endphp
+                                                @if ($listAge)
+                                                    {{ $listAge }}
+                                                @else
+                                                    <a href="{{ route('children.edit', $child) }}" class="text-warning-emphasis">{{ __(\App\Support\ChildAge::MISSING) }}</a>
+                                                @endif
                                                 @break
                                             @case('parent_name')
                                                 {{ $child->parent_name ?: '—' }}
@@ -162,7 +203,7 @@
                                             @case('parent_phone')
                                                 <span>{{ $child->parent_phone ?: '—' }}</span>
                                                 @if ($parentTextOptOut)
-                                                    <span class="badge bg-warning text-dark d-block mt-1">Does not receive texts</span>
+                                                    <span class="badge bg-warning text-dark d-block mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>Does not receive texts</span>
                                                 @endif
                                                 @break
                                             @case('parent_text_messages')
@@ -177,7 +218,7 @@
                                                 {{ data_get($guardians, 'mother_ni_number') ?: '—' }}
                                                 @break
                                             @case('mother_mobile')
-                                                {{ data_get($guardians, 'mother_mobile') ?: '—' }}
+                                                @include('children.partials.list_guardian_phone', ['who' => 'mother'])
                                                 @break
                                             @case('father_name')
                                                 {{ data_get($guardians, 'father_name') ?: '—' }}
@@ -186,13 +227,13 @@
                                                 {{ data_get($guardians, 'father_ni_number') ?: '—' }}
                                                 @break
                                             @case('father_mobile')
-                                                {{ data_get($guardians, 'father_mobile') ?: '—' }}
+                                                @include('children.partials.list_guardian_phone', ['who' => 'father'])
                                                 @break
                                             @case('guardian_name')
                                                 {{ data_get($guardians, 'guardian_name') ?: '—' }}
                                                 @break
                                             @case('guardian_mobile')
-                                                {{ data_get($guardians, 'guardian_mobile') ?: '—' }}
+                                                @include('children.partials.list_guardian_phone', ['who' => 'guardian'])
                                                 @break
                                             @case('emergency_contact_name')
                                                 {{ $child->emergency_contact_name ?: '—' }}
@@ -200,7 +241,7 @@
                                             @case('emergency_contact_phone')
                                                 <span>{{ $child->emergency_contact_phone ?: '—' }}</span>
                                                 @if ($emergencyTextOptOut)
-                                                    <span class="badge bg-warning text-dark d-block mt-1">Does not receive texts</span>
+                                                    <span class="badge bg-warning text-dark d-block mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>Does not receive texts</span>
                                                 @endif
                                                 @break
                                             @case('emergency_text_messages')
@@ -214,8 +255,18 @@
                                     </td>
                                 @endforeach
                                 @foreach ($blankColumns as $blankColumn)
-                                    <td class="text-muted"> </td>
+                                    <td class="text-muted d-none d-md-table-cell"> </td>
                                 @endforeach
+                                @unless (in_array('age', $selectedColumns, true))
+                                    <td class="d-md-none">
+                                        @php $phoneAge = \App\Support\ChildAge::label($child); @endphp
+                                        @if ($phoneAge)
+                                            {{ $phoneAge }}
+                                        @else
+                                            <a href="{{ route('children.edit', $child) }}" class="text-warning-emphasis">{{ __(\App\Support\ChildAge::MISSING) }}</a>
+                                        @endif
+                                    </td>
+                                @endunless
                                 <td class="text-end">
                                     <div class="dropdown">
                                         <button class="action-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions">
@@ -226,6 +277,10 @@
                                                 <a class="dropdown-item" href="{{ route('children.edit', $child) }}">Edit child</a>
                                             </li>
                                             <li>
+                                                <a class="dropdown-item" href="{{ route('reports.child-logs.index', ['child_id' => $child->id]) }}">Daily log</a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item" href="{{ route('children.about.download', $child) }}">Print About the child</a>
                                                 <a class="dropdown-item" href="{{ route('children.profile.download', $child) }}">Print profile form</a>
                                             </li>
                                             <li>

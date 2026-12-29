@@ -71,7 +71,7 @@ return [
     |
     */
 
-    'timezone' => 'Asia/Karachi',
+    'timezone' => 'Europe/London',
 
     /*
     |--------------------------------------------------------------------------
@@ -84,7 +84,8 @@ return [
     |
     */
 
-    'locale' => 'en',
+    // Section 5: British English. Labels live in lang/en_GB.json so wording can change without code changes.
+    'locale' => env('APP_LOCALE', 'en_GB'),
 
     /*
     |--------------------------------------------------------------------------

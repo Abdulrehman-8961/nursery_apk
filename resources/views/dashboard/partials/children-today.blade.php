@@ -30,22 +30,15 @@
                     <div class="nf-children-grid">
                         @forelse ($overviewChildren as $child)
                             @php
-                                $childInitial = strtoupper(substr($child->name ?? 'C', 0, 1));
-                                $childPhoto = $child->photo_path
-                                    ? asset('public/' . ltrim($child->photo_path, '/')) . '?v=' . optional($child->updated_at)->timestamp
-                                    : null;
+                                $childInitial = $child->initials;
+                                $childPhoto = $child->photoUrl();
                                 $childRoomName = optional($roomOptions->firstWhere('id', $child->room_id))->name ?? 'No room';
                                 $childIsPresent = $presentChildIds->contains((int) $child->id);
                                 $childIsSleeping = $sleepingChildIds->contains((int) $child->id);
                                 $childStatusTone = $childIsPresent ? 'present' : 'absent';
                                 $childActivity = $latestChildActivityById[(int) $child->id] ?? null;
-                                $childAge = trim((string) ($child->age ?? ''));
-                                if ($childAge === '' && $child->date_of_birth) {
-                                    $ageDiff = $child->date_of_birth->diff($nurseryNow);
-                                    $childAge = $ageDiff->y > 0
-                                        ? $ageDiff->y . 'y ' . $ageDiff->m . 'm'
-                                        : $ageDiff->m . 'm';
-                                }
+                                // Same format for every child (App\Support\ChildAge), e.g. "1 year 2 months".
+                                $childAge = \App\Support\ChildAge::label($child, $nurseryNow) ?? '';
                             @endphp
                             <div class="nf-child-card"
                                 data-child-id="{{ $child->id }}"
@@ -72,7 +65,7 @@
                                     <div class="nf-child-status is-{{ $childIsPresent ? 'present' : 'absent' }}"
                                         data-child-status-label>{{ $childIsPresent ? 'Present' : 'Absent' }}</div>
                                     <div class="nf-last-action">
-                                        <span>Last update</span>
+                                        <span>{{ __('Last update') }}</span>
                                         <strong>
                                             <i class="{{ $childActivity['icon'] ?? 'fa-regular fa-clock' }}"
                                                 aria-hidden="true"></i>
@@ -83,16 +76,16 @@
                                 </div>
                             </div>
                         @empty
-                            <div class="nf-empty-state">No children available for this room.</div>
+                            <div class="nf-empty-state">{{ __('No children available for this room.') }}</div>
                         @endforelse
                         <div class="nf-empty-state nf-child-search-empty is-hidden" data-child-search-empty>
-                            No children match this search.
+                            {{ __('No children match this search.') }}
                         </div>
                     </div>
 
                         <div class="nf-children-footer">
                             <a class="nf-children-view-all" href="{{ route('children.index') }}">
-                                <span>View all children</span>
+                                <span>{{ __('View all children') }}</span>
                                 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>

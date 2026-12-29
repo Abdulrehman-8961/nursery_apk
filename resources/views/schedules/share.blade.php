@@ -11,7 +11,7 @@
         <div class="bg-white border rounded-3 p-4 mb-3">
             <div class="text-muted small">Nursery</div>
             <h1 class="h3 mb-1">Daily Schedule</h1>
-            <div class="text-muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D, d M Y') }}</div>
+            <div class="text-muted">{{ $nursery->name }} · {{ \Carbon\Carbon::parse($date)->format('D d/m/Y') }}</div>
         </div>
 
         <div class="bg-white border rounded-3 p-4">

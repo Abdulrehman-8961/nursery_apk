@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\StaffDocument;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -12,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class StaffDocumentController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware(['auth', 'verified', 'nursery.subscription']);
@@ -21,6 +25,8 @@ class StaffDocumentController extends Controller
     {
         $nursery = $this->authorizeStaff($staff);
         $canManageStaff = Auth::user()->role === 'nursery';
+        // Staff open their own file ("My Profile") and may add their own certificates.
+        $canUpload = $canManageStaff || (int) Auth::id() === (int) $staff->id;
         $categories = $canManageStaff
             ? StaffDocument::CATEGORIES
             : collect(StaffDocument::CATEGORIES)->except(['reference_1', 'reference_2'])->all();
@@ -32,6 +38,8 @@ class StaffDocumentController extends Controller
             'documents' => $documents,
             'categories' => $categories,
             'canManageStaff' => $canManageStaff,
+            'canUpload' => $canUpload,
+            'selfService' => !$canManageStaff,
             'staffContract' => $staff->staffContract,
             'structuredReferences' => $canManageStaff ? $staff->staffReferences()->get()->keyBy('reference_number') : collect(),
         ]);
@@ -39,9 +47,14 @@ class StaffDocumentController extends Controller
 
     public function store(Request $request, User $staff)
     {
-        $nursery = $this->authorizeStaff($staff, true);
+        // The owner, or the staff member adding to their own file (not the confidential references).
+        $nursery = $this->authorizeStaff($staff);
+        $isOwner = Auth::user()->role === 'nursery';
+        $categories = $isOwner
+            ? array_keys(StaffDocument::CATEGORIES)
+            : array_keys(collect(StaffDocument::CATEGORIES)->except(['reference_1', 'reference_2'])->all());
         $validated = $request->validate([
-            'category' => ['required', Rule::in(array_keys(StaffDocument::CATEGORIES))],
+            'category' => ['required', Rule::in($categories)],
             'title' => ['required', 'string', 'max:255'],
             'document_date' => ['nullable', 'date'],
             'expires_at' => ['nullable', 'date'],
@@ -49,10 +62,9 @@ class StaffDocumentController extends Controller
         ]);
 
         $upload = $request->file('document');
-        $directory = 'uploads/staff-documents/' . $nursery->id . '/' . $staff->id;
-        File::ensureDirectoryExists(public_path($directory));
-        $filename = Str::uuid() . '.' . strtolower($upload->getClientOriginalExtension());
-        $upload->move(public_path($directory), $filename);
+        $originalName = $upload->getClientOriginalName();
+        $mimeType = $upload->getMimeType() ?: $upload->getClientMimeType();
+        $path = Uploads::store($upload, 'staff-documents/' . $nursery->id . '/' . $staff->id);
 
         $staff->staffDocuments()->create([
             'nursery_id' => $nursery->id,
@@ -60,9 +72,9 @@ class StaffDocumentController extends Controller
             'title' => $validated['title'],
             'document_date' => $validated['document_date'] ?? null,
             'expires_at' => $validated['expires_at'] ?? null,
-            'file_path' => $directory . '/' . $filename,
-            'original_name' => $upload->getClientOriginalName(),
-            'mime_type' => $upload->getClientMimeType(),
+            'file_path' => $path,
+            'original_name' => $originalName,
+            'mime_type' => $mimeType,
         ]);
 
         return back()->with('status', 'Staff document uploaded.');
@@ -71,17 +83,17 @@ class StaffDocumentController extends Controller
     public function open(StaffDocument $document)
     {
         $this->authorizeDocument($document);
-        $path = public_path($document->file_path);
-        abort_unless(is_file($path), 404);
+        $path = Uploads::path($document->file_path);
+        abort_unless($path, 404);
 
-        return response()->file($path, ['Content-Type' => $document->mime_type ?: 'application/octet-stream']);
+        return response()->file($path, ['Content-Type' => File::mimeType($path) ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function download(StaffDocument $document)
     {
         $this->authorizeDocument($document);
-        $path = public_path($document->file_path);
-        abort_unless(is_file($path), 404);
+        $path = Uploads::path($document->file_path);
+        abort_unless($path, 404);
 
         return response()->download($path, $document->original_name);
     }
@@ -89,11 +101,9 @@ class StaffDocumentController extends Controller
     public function destroy(StaffDocument $document)
     {
         $this->authorizeDocument($document, true);
-        $path = public_path($document->file_path);
+        $path = $document->file_path;
         $document->delete();
-        if (is_file($path)) {
-            @unlink($path);
-        }
+        $this->deleteUpload($path);
 
         return back()->with('status', 'Staff document removed.');
     }

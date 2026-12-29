@@ -12,7 +12,7 @@
     $conditionRows = $conditionRows->isNotEmpty() ? $conditionRows : collect([[]]);
     $medicationRows = $medicationRows->isNotEmpty() ? $medicationRows : collect([[]]);
     $professionalRows = $professionalRows->isNotEmpty() ? $professionalRows : collect([[]]);
-    $medicalUploadUrl = fn (?string $path) => $path ? asset('public/' . $path) : null;
+    $medicalUploadUrl = fn (?string $path) => $path ? \App\Support\Uploads::url($path) : null;
 @endphp
 
 <div class="mb-4">

@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'No access')
+@section('code', 'Error 403')
+@section('heading', 'You do not have access to this page')
+@section('message', 'Your account cannot open this page. If you think it should, ask your nursery owner.')

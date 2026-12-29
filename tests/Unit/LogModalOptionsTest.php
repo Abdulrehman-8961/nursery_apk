@@ -11,7 +11,7 @@ class LogModalOptionsTest extends TestCase
 {
     public function test_generated_duration_and_temperature_choices_match_laravel(): void
     {
-        $blade = file_get_contents(resource_path('views/home.blade.php'));
+        $blade = $this->dashboardBlade();
         preg_match_all('/@for \(\$h = 0; \$h <= (\d+);/', $blade, $hours);
         preg_match_all('/@for \(\$m = 0; \$m <= (\d+);/', $blade, $minutes);
         foreach (['bottles', 'sleeps', 'activities', 'lessons'] as $i => $key) {
@@ -29,14 +29,15 @@ class LogModalOptionsTest extends TestCase
 
     public function test_modal_titles_match_laravel_even_when_the_action_label_differs(): void
     {
-        $blade = file_get_contents(resource_path('views/home.blade.php'));
+        $blade = $this->dashboardBlade();
         foreach (LogModuleRegistry::all() as $module) {
             if ($module['key'] === 'attendance') {
                 continue; // Sign In and Sign Out have separate titles.
             }
             $id = $module['key'] === 'temperatures' ? 'temp' : \Illuminate\Support\Str::camel($module['prefix']);
             preg_match('~id="' . $id . 'Modal"[^>]*>.*?<h5 class="modal-title">(.*?)</h5>~s', $blade, $title);
-            $this->assertSame(trim(strip_tags($title[1])), LogModuleRegistry::meta($module)['form_title'], $module['key']);
+            $shown = preg_replace("~\\{\\{\\s*__\\('(.*?)'\\)\\s*\\}\\}~", '$1', trim(strip_tags($title[1])));
+            $this->assertSame($shown, LogModuleRegistry::meta($module)['form_title'], $module['key']);
         }
     }
 
@@ -51,7 +52,7 @@ class LogModalOptionsTest extends TestCase
 
     public function test_fixed_options_match_every_laravel_dashboard_modal(): void
     {
-        $blade = file_get_contents(resource_path('views/home.blade.php'));
+        $blade = $this->dashboardBlade();
         $checked = 0;
 
         foreach (LogModuleRegistry::all() as $module) {
@@ -101,5 +102,15 @@ class LogModalOptionsTest extends TestCase
             $this->assertSame('string', $module['fields']['value']['type']);
             $this->assertNotEmpty(LogModuleRegistry::meta($module)['measurements']);
         }
+    }
+
+    /** The dashboard view with its home.* partials put back in place, in page order. */
+    private function dashboardBlade(): string
+    {
+        return preg_replace_callback(
+            "/@include\('(home\.[\w.-]+)'\)/",
+            fn ($m) => file_get_contents(resource_path('views/' . str_replace('.', '/', $m[1]) . '.blade.php')),
+            file_get_contents(resource_path('views/home.blade.php'))
+        );
     }
 }

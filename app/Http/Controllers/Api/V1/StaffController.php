@@ -22,12 +22,13 @@ class StaffController extends ApiController
     public function index(ListRequest $request)
     {
         $nursery = $this->nursery();
-        $filters = $request->validated();
+        // role=staff: the website's Staff Profiles list (staff members only, without the owner).
+        $filters = $request->validated() + $request->validate(['role' => ['nullable', 'in:staff']]);
 
         $staff = User::query()
             ->with('rooms:id,name')
             ->where(fn ($query) => $query->where('nursery_id', $nursery->id)->orWhere('id', $nursery->user_id))
-            ->whereIn('role', ['nursery', 'staff'])
+            ->whereIn('role', ($filters['role'] ?? null) ? [$filters['role']] : ['nursery', 'staff'])
             ->when($filters['search'] ?? null, fn ($query, $search) => $query->where('name', 'like', '%' . trim($search) . '%'))
             ->when($filters['room_id'] ?? null, fn ($query, $roomId) => $query->whereHas('rooms', fn ($rooms) => $rooms->where('rooms.id', $roomId)))
             ->orderByRaw("CASE WHEN role = 'nursery' THEN 0 ELSE 1 END")
@@ -76,6 +77,48 @@ class StaffController extends ApiController
         $this->forwarder()->call(WebStaffController::class, 'update', array_merge($current, $validated), [], [$staff]);
 
         return ApiResponse::success(new StaffResource($staff->fresh()->load('rooms:id,name')), 'Staff member updated.');
+    }
+
+    /** The website's "My Profile": the signed-in staff member's own staff file. */
+    public function me(\Illuminate\Http\Request $request)
+    {
+        $staff = $request->user();
+        abort_unless($staff->role === 'staff', 403, 'Only staff members have a staff profile.');
+
+        return ApiResponse::success(
+            (new StaffResource($staff->load('rooms:id,name')))->resolve($request)
+                + ['owner_only_fields' => WebStaffController::OWNER_ONLY_PROFILE_FIELDS]
+        );
+    }
+
+    /**
+     * Body: name, dbs_expiry_date, training_certificate_expiry_date, staff_profile_details{}.
+     * Job title, employment type, start date, notes and rooms stay with the owner.
+     */
+    public function updateMe(\Illuminate\Http\Request $request)
+    {
+        $staff = $request->user();
+        abort_unless($staff->role === 'staff', 403, 'Only staff members have a staff profile.');
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'dbs_expiry_date' => ['sometimes', 'nullable', 'date'],
+            'training_certificate_expiry_date' => ['sometimes', 'nullable', 'date'],
+            'staff_profile_details' => ['sometimes', 'nullable', 'array'],
+        ]);
+        $current = [
+            'name' => $staff->name,
+            'dbs_expiry_date' => optional($staff->dbs_expiry_date)->toDateString(),
+            'training_certificate_expiry_date' => optional($staff->training_certificate_expiry_date)->toDateString(),
+            'staff_profile_details' => $staff->staff_profile_details ?? [],
+        ];
+        if (isset($validated['staff_profile_details'])) {
+            $validated['staff_profile_details'] = array_merge($current['staff_profile_details'], $validated['staff_profile_details']);
+        }
+
+        $this->forwarder()->call(WebStaffController::class, 'updateMyProfile', array_merge($current, $validated), [], [], [], 'PUT');
+
+        return $this->me($request)->setStatusCode(200);
     }
 
     public function destroy(User $staff)
@@ -133,7 +176,14 @@ class StaffController extends ApiController
         $data = $this->forwarder()->viewData(\App\Http\Controllers\StaffDocumentController::class, 'index', [], [$staff]);
         return ApiResponse::success([
             'categories' => $data['categories'], 'can_manage' => $data['canManageStaff'],
+            // A staff member on their own file may add documents (not remove them).
+            'can_upload' => (bool) ($data['canUpload'] ?? $data['canManageStaff']),
+            'self_service' => (bool) ($data['selfService'] ?? false),
             'documents' => $data['documents']->flatten(1)->map(fn ($document) => $document->only(['id', 'category', 'title', 'document_date', 'expires_at', 'original_name']))->values(),
+            // The website's Employment Agreement and Reference 1 / 2 cards.
+            'staff' => ['id' => $staff->id, 'name' => $staff->name],
+            'contract_status' => ($data['staffContract'] ?? null)?->status ?? 'not started',
+            'reference_statuses' => collect([1, 2])->mapWithKeys(fn ($n) => [$n => optional(($data['structuredReferences'] ?? collect())->get($n))->status ?? 'not started']),
         ]);
     }
 

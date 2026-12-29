@@ -15,7 +15,6 @@
                 <a class="btn btn-primary btn-sm" href="{{ route('tracking.reviews.create', ['type' => 'termly']) }}"><i class="fa-solid fa-plus me-1"></i> New tracker</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.reviews.history', ['type' => 'termly']) }}">View history</a>
                 <a class="btn btn-outline-primary btn-sm" href="{{ route('tracking.learning-evidence') }}">Learning Evidence</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('tracking.index') }}">Tracking Overview</a>
             </div>
         </div>
 

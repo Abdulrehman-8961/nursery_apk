@@ -170,7 +170,7 @@ class NurseryCalendar
 
     private function priorityFor(Carbon $date): string
     {
-        $days = now()->startOfDay()->diffInDays($date->copy()->startOfDay(), false);
+        $days = (int) round(now()->startOfDay()->diffInDays($date->copy()->startOfDay(), false));
         return $days <= 14 ? 'high' : ($days <= 45 ? 'medium' : 'low');
     }
 

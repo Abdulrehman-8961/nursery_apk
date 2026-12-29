@@ -46,15 +46,10 @@ class IncidentReportController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'user_id' => ['nullable', 'integer'],
+            'all' => ['nullable', 'boolean'],
         ]);
 
-        $from = !empty($validated['from'])
-            ? Carbon::parse($validated['from'])->startOfDay()
-            : now()->subDays(7)->startOfDay();
-
-        $to = !empty($validated['to'])
-            ? Carbon::parse($validated['to'])->endOfDay()
-            : now()->endOfDay();
+        [$from, $to] = $this->dateRange($validated);
 
         $query = IncidentReport::query()
             ->where('nursery_id', $nursery->id)
@@ -63,7 +58,7 @@ class IncidentReportController extends Controller
                 'room:id,name',
                 'user:id,name,email,role',
             ])
-            ->whereBetween('created_at', [$from, $to]);
+            ->when($from, fn ($q) => $q->whereBetween('created_at', [$from, $to]));
 
         if (!empty($validated['user_id'])) {
             $query->where('user_id', (int) $validated['user_id']);
@@ -97,8 +92,11 @@ class IncidentReportController extends Controller
             'filters' => [
                 'child_id' => $validated['child_id'] ?? null,
                 'user_id' => $validated['user_id'] ?? null,
-                'from' => $from->toDateString(),
-                'to' => $to->toDateString(),
+                'from' => $from?->toDateString() ?? '',
+                'to' => $from ? $to->toDateString() : '',
+                'all' => $from === null,
+                // No dates chosen: the report shows the last 7 days and says so.
+                'default_range' => empty($validated['from']) && empty($validated['to']) && $from !== null,
             ],
         ]);
     }
@@ -113,20 +111,15 @@ class IncidentReportController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'user_id' => ['nullable', 'integer'],
+            'all' => ['nullable', 'boolean'],
         ]);
 
-        $from = !empty($validated['from'])
-            ? Carbon::parse($validated['from'])->startOfDay()
-            : now()->subDays(7)->startOfDay();
-
-        $to = !empty($validated['to'])
-            ? Carbon::parse($validated['to'])->endOfDay()
-            : now()->endOfDay();
+        [$from, $to] = $this->dateRange($validated);
 
         $query = IncidentReport::query()
             ->where('nursery_id', $nursery->id)
             ->with(['children:id,name', 'room:id,name', 'user:id,name,email,role'])
-            ->whereBetween('created_at', [$from, $to]);
+            ->when($from, fn ($q) => $q->whereBetween('created_at', [$from, $to]));
 
         if (!empty($validated['user_id'])) {
             $query->where('user_id', (int) $validated['user_id']);
@@ -140,7 +133,7 @@ class IncidentReportController extends Controller
 
         $logs = $query->orderBy('id', 'desc')->get();
 
-        $filename = 'incident-report-' . $from->toDateString() . '-to-' . $to->toDateString() . '.csv';
+        $filename = 'incident-report-' . ($from?->toDateString() ?? 'all') . '-to-' . $to->toDateString() . '.csv';
 
         return response()->streamDownload(function () use ($logs) {
             $out = fopen('php://output', 'w');
@@ -177,15 +170,10 @@ class IncidentReportController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'user_id' => ['nullable', 'integer'],
+            'all' => ['nullable', 'boolean'],
         ]);
 
-        $from = !empty($validated['from'])
-            ? Carbon::parse($validated['from'])->startOfDay()
-            : now()->subDays(7)->startOfDay();
-
-        $to = !empty($validated['to'])
-            ? Carbon::parse($validated['to'])->endOfDay()
-            : now()->endOfDay();
+        [$from, $to] = $this->dateRange($validated);
 
         $query = IncidentReport::query()
             ->where('nursery_id', $nursery->id)
@@ -194,7 +182,7 @@ class IncidentReportController extends Controller
                 'room:id,name',
                 'user:id,name,email,role',
             ])
-            ->whereBetween('created_at', [$from, $to]);
+            ->when($from, fn ($q) => $q->whereBetween('created_at', [$from, $to]));
 
         if (!empty($validated['user_id'])) {
             $query->where('user_id', (int) $validated['user_id']);
@@ -216,7 +204,25 @@ class IncidentReportController extends Controller
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download(
-            'incident-report-' . $from->toDateString() . '-to-' . $to->toDateString() . '.pdf'
+            'incident-report-' . ($from?->toDateString() ?? 'all') . '-to-' . $to->toDateString() . '.pdf'
         );
+    }
+
+    /**
+     * The report's date range: the chosen dates, everything when "all" is set, or else the
+     * last 7 days. A null start means no date limit.
+     *
+     * @return array{0: ?Carbon, 1: Carbon}
+     */
+    private function dateRange(array $validated): array
+    {
+        if (!empty($validated['all']) && empty($validated['from']) && empty($validated['to'])) {
+            return [null, now()->endOfDay()];
+        }
+
+        $from = !empty($validated['from']) ? Carbon::parse($validated['from'])->startOfDay() : now()->subDays(7)->startOfDay();
+        $to = !empty($validated['to']) ? Carbon::parse($validated['to'])->endOfDay() : now()->endOfDay();
+
+        return [$from, $to];
     }
 }

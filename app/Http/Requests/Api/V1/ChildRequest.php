@@ -31,7 +31,8 @@ class ChildRequest extends ApiRequest
         return [
             'room_id' => [$required, 'integer', $this->roomRule()],
             'name' => [$required, 'string', 'max:255'],
-            'date_of_birth' => ['nullable', 'date'],
+            // Section 7: date of birth is required, as on the website.
+            'date_of_birth' => [$required, 'date', 'before_or_equal:today'],
             'parent_email' => ['nullable', 'email', 'max:255'],
             'parent_receives_text_messages' => ['nullable', 'boolean'],
             'emergency_contact_receives_text_messages' => ['nullable', 'boolean'],

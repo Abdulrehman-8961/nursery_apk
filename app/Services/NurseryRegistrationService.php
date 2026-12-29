@@ -18,10 +18,10 @@ class NurseryRegistrationService
     public static function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'name' => ['required', 'string', 'max:60', \App\Support\SpamName::rule()],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email', \App\Support\DisposableEmail::rule()],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'nursery_name' => ['required', 'string', 'max:255'],
+            'nursery_name' => ['required', 'string', 'max:255', \App\Support\SpamName::rule()],
             'phone' => ['nullable', 'string', 'max:50'],
             'city' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:255'],

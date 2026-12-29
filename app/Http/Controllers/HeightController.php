@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Height;
 use App\Services\StaffActionLogService;
 use Illuminate\Http\Request;
@@ -10,6 +12,8 @@ use Illuminate\Support\Facades\File;
 
 class HeightController extends Controller
 {
+    use HandlesUploads;
+
     public function store(Request $request)
     {
         $user = $request->user();
@@ -112,7 +116,7 @@ class HeightController extends Controller
         }
 
         $imagePaths = $height->image_paths ?? [];
-        $removeImages = $request->input('remove_height_images', []);
+        $removeImages = $this->removableUploads($imagePaths, $request->input('remove_height_images', []));
         if (!empty($removeImages)) {
             $imagePaths = array_values(array_diff($imagePaths, $removeImages));
             foreach ($removeImages as $path) {
@@ -212,26 +216,6 @@ class HeightController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $filename = uniqid('height_', true) . '.' . $file->getClientOriginalExtension();
-        $relativePath = "uploads/{$folder}";
-        $destination = public_path($relativePath);
-        if (!File::exists($destination)) {
-            File::makeDirectory($destination, 0777, true);
-        }
-        $file->move($destination, $filename);
-
-        return "{$relativePath}/{$filename}";
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $path = ltrim($path, '/');
-        if (str_starts_with($path, 'public/')) {
-            $path = substr($path, 7);
-        }
-        $fullPath = public_path($path);
-        if (File::exists($fullPath)) {
-            File::delete($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 }

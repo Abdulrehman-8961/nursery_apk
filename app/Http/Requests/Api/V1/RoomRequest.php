@@ -18,7 +18,11 @@ class RoomRequest extends ApiRequest
         $required = $this->isMethod('POST') ? 'required' : 'sometimes';
 
         return [
-            'name' => [$required, 'string', 'max:255'],
+            'name' => \App\Support\RoomName::rules(
+                \App\Support\Api\CurrentNursery::id(),
+                optional($this->route('room'))->id,
+                $required
+            ),
             'is_visible' => ['nullable', 'boolean'],
             'short_description' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],

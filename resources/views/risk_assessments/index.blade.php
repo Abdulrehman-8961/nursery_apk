@@ -20,7 +20,7 @@
         <div class="risk-sheet-top">
             <div class="risk-brand">
                 @if (!empty($nursery?->logo_path))
-                    <img class="risk-brand-logo" src="{{ asset('public/' . $nursery->logo_path) }}" alt="Nursery logo">
+                    <img class="risk-brand-logo" src="{{ \App\Support\Uploads::url($nursery->logo_path) }}" alt="Nursery logo">
                 @endif
                 @php
                     $nurseryName = trim((string) ($nursery->name ?? '')) ?: config('app.name');
@@ -83,7 +83,7 @@
                     @empty
                         <tr>
                             <td colspan="7" class="text-center text-muted py-4">
-                                No risk assessment items yet. Add them in "Customize Items".
+                                No risk assessment items yet. Add them in "Customise Items".
                             </td>
                         </tr>
                     @endforelse

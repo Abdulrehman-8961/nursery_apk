@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'Back soon')
+@section('code', 'Error 503')
+@section('heading', 'NurseryFlow is being updated')
+@section('message', 'We are making some improvements and will be back in a few minutes.')

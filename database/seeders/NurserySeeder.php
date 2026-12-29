@@ -10,6 +10,8 @@ class NurserySeeder extends Seeder
 {
     public function run(): void
     {
+        SeederGuard::forbidOnProduction(self::class);
+
         $nurseryId = 3;
         $ownerEmail = env('DEMO_NURSERY_OWNER_EMAIL', 'owner3@nursery.test');
         $owner = User::where('email', $ownerEmail)->first();

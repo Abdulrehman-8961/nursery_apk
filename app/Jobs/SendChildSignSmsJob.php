@@ -52,7 +52,7 @@ class SendChildSignSmsJob implements ShouldQueue
             $nurseryName,
             $child->name,
             $typeLabel,
-            optional($when)->format('d M Y, g:i A')
+            optional($when)->format('d/m/Y g:i A')
         );
 
         // Never throw. If gateway missing/unreachable, service returns false.

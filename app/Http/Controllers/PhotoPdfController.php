@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\PhotoPdfDraft;
 use App\Models\PhotoPdfHistory;
 use Illuminate\Http\Request;
@@ -10,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class PhotoPdfController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -153,7 +157,7 @@ class PhotoPdfController extends Controller
         $generatedAt = now($nursery->timezone ?? config('app.timezone'));
         $fileName = 'WeeklyChildPhoto-' . $generatedAt->format('Ymd-His') . '.pdf';
         $pdfPath = 'uploads/photo-pdf-history/' . $nursery->id . '/' . $fileName;
-        $fullPdfPath = public_path($pdfPath);
+        $fullPdfPath = Uploads::target($pdfPath);
         $history = null;
 
         try {
@@ -224,8 +228,8 @@ class PhotoPdfController extends Controller
             abort(403);
         }
 
-        $fullPath = public_path($photoPdfHistory->pdf_path);
-        if (!is_file($fullPath)) {
+        $fullPath = Uploads::path($photoPdfHistory->pdf_path);
+        if (!$fullPath) {
             throw ValidationException::withMessages([
                 'photo_pdf' => 'The saved PDF file could not be found.',
             ]);
@@ -258,8 +262,8 @@ class PhotoPdfController extends Controller
 
     private function buildPdfImagePayload(string $path): array
     {
-        $fullPath = public_path($path);
-        if (!is_file($fullPath)) {
+        $fullPath = Uploads::path($path);
+        if (!$fullPath) {
             throw ValidationException::withMessages([
                 'photo_pdf' => 'One of the uploaded images could not be found. Please upload it again.',
             ]);
@@ -345,25 +349,13 @@ class PhotoPdfController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-
-        $filename = uniqid('photo_pdf_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-
-        return 'uploads/' . $folder . '/' . $filename;
+        return Uploads::store($file, $folder);
     }
 
     private function deleteUpload(?string $path): void
     {
-        if (!$path) {
-            return;
-        }
-
-        $fullPath = public_path($path);
-        if (!is_file($fullPath)) {
+        $fullPath = $this->uploadFullPath($path);
+        if (!$fullPath) {
             return;
         }
 

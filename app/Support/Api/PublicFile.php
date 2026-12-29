@@ -4,10 +4,7 @@ namespace App\Support\Api;
 
 class PublicFile
 {
-    /**
-     * Uploads live under public/uploads and the app is served from the project root,
-     * so public URLs carry the "public/" segment (same convention as Api\MobileController).
-     */
+    /** A signed, expiring link to an upload (see App\Support\Uploads::url()). */
     public static function url(?string $path): ?string
     {
         if (!$path) {
@@ -18,7 +15,7 @@ class PublicFile
             return $path;
         }
 
-        return asset('public/' . ltrim($path, '/'));
+        return \App\Support\Uploads::url($path);
     }
 
     /**

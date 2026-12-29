@@ -59,7 +59,7 @@
         <strong>File:</strong>
         <div class="mt-2">
             @if ($lesson->file_path)
-                <a href="{{ asset('public/' . $lesson->file_path) }}" target="_blank" rel="noopener">
+                <a href="{{ \App\Support\Uploads::url($lesson->file_path) }}" target="_blank" rel="noopener">
                     {{ $lesson->original_name ?: 'View file' }}
                 </a>
             @else

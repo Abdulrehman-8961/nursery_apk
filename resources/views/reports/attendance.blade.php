@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Reports • Attendance')
+@section('page_heading', 'Attendance')
 
 @push('styles')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-bs5@2.0.8/css/dataTables.bootstrap5.min.css">
@@ -26,11 +26,12 @@
         <div class="section-card mb-3">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title">Attendance events</h2>
-                    <p class="section-subtitle mb-0">Advanced filters, exportable, and built for high volume.</p>
+                    <h2 class="section-title">Attendance</h2>
+                    <p class="section-subtitle mb-0">Who came in and went home, by room and date. Print the weekly sheet or export the list.</p>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
-                    <a class="btn btn-outline-primary" href="{{ route('reports.attendance.export.csv', $filters) }}">Export CSV</a>
+                    <a class="btn btn-primary" href="{{ route('reports.attendance.sheet') }}">Print weekly sheet</a>
+                    <a class="btn btn-outline-primary" href="{{ route('reports.attendance.export.csv', $filters) }}">Export</a>
                 </div>
             </div>
 

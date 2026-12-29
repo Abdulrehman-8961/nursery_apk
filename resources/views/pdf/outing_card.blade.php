@@ -58,7 +58,7 @@
                                 <p class="card-line"><span class="card-label">Child's name</span><br><strong>{{ $child->name ?: '____________________________' }}</strong></p>
                                 <p class="card-line"><span class="card-label">Address</span><br>{{ $child->parent_address ?: '____________________________' }}</p>
                                 <p class="card-line"><span class="card-label">Tel no.</span> {{ $telephone ?: '____________________' }}</p>
-                                <p class="card-line"><span class="card-label">DOB</span> {{ $child->date_of_birth?->format('d M Y') ?: '____________________' }}</p>
+                                <p class="card-line"><span class="card-label">DOB</span> {{ $child->date_of_birth?->format('d/m/Y') ?: '____________________' }}</p>
                                 <p class="card-line"><span class="card-label">Name of GP</span> {{ $child->outingCardDoctorName() ?: '____________________' }}</p>
 
                                 <p class="permission-title">Permission to seek Emergency Medical Treatment.</p>
@@ -67,7 +67,7 @@
                                 <p class="card-line"><span class="card-label">Name of child</span> {{ $child->name ?: '____________________' }}</p>
                                 <p class="card-line"><span class="card-label">Name of parent</span> {{ $child->parent_name ?: '____________________' }}</p>
                                 <p class="card-line"><span class="card-label">Signature / signed by</span> {{ data_get($permissions, 'signed_by') ?: '____________________' }}</p>
-                                <p class="card-line"><span class="card-label">Date</span> {{ $signedAt ? \Carbon\Carbon::parse($signedAt)->format('d M Y') : '____________________' }}</p>
+                                <p class="card-line"><span class="card-label">Date</span> {{ $signedAt ? \Carbon\Carbon::parse($signedAt)->format('d/m/Y') : '____________________' }}</p>
                             </td>
                         @else
                             <td class="empty-card">&nbsp;</td>
@@ -76,14 +76,14 @@
                 </tr>
             @endfor
         </table>
-        <div class="confidential">Confidential emergency information · {{ $outing->title }} · {{ $outing->outing_date->format('d M Y') }} · Page {{ $loop->iteration }} of {{ $childPages->count() }}</div>
+        <div class="confidential">Confidential emergency information · {{ $outing->title }} · {{ $outing->outing_date->format('d/m/Y') }} · Page {{ $loop->iteration }} of {{ $childPages->count() }}</div>
     </div>
 @endforeach
 
 <div class="summary-page">
     <h1>Outing operational sheet — {{ $outing->title }}</h1>
     <table class="grid">
-        <tr><th>Date/time</th><td>{{ $outing->outing_date->format('d M Y') }} {{ $outing->departure_time ? substr($outing->departure_time,0,5) : '' }}–{{ $outing->return_time ? substr($outing->return_time,0,5) : '' }}</td><th>Location</th><td>{{ $outing->location ?: '—' }}</td></tr>
+        <tr><th>Date/time</th><td>{{ $outing->outing_date->format('d/m/Y') }} {{ $outing->departure_time ? substr($outing->departure_time,0,5) : '' }}–{{ $outing->return_time ? substr($outing->return_time,0,5) : '' }}</td><th>Location</th><td>{{ $outing->location ?: '—' }}</td></tr>
         <tr><th>Staff in charge</th><td>{{ $outing->staffInCharge?->name ?? '—' }}</td><th>Phone / emergency</th><td>{{ $outing->phone ?: '—' }} / {{ $outing->emergency_contact ?: '—' }}</td></tr>
         <tr><th>Children</th><td>{{ $outing->children->pluck('name')->join(', ') ?: 'No children selected' }}</td><th>Risk assessment</th><td>{{ $outing->riskAssessmentItem?->title ?? 'Not linked' }}</td></tr>
     </table>

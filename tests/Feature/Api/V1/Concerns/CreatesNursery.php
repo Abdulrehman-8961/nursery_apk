@@ -27,6 +27,8 @@ trait CreatesNursery
             'timezone' => 'Europe/London',
             'opening_days' => [],
             'opening_times' => [],
+            // Existing nurseries: billing off unless a test turns it on.
+            'billing_enabled' => false,
         ], $nurseryAttributes));
 
         $this->owner->forceFill(['nursery_id' => $this->nursery->id])->save();
@@ -42,6 +44,7 @@ trait CreatesNursery
             'nursery_id' => $this->nursery->id,
             'room_id' => $this->room->id,
             'name' => 'Ada Lovelace',
+            'date_of_birth' => '2024-03-01',
             'parent_name' => 'Parent One',
             'parent_email' => 'parent-' . Str::random(6) . '@example.test',
         ]);

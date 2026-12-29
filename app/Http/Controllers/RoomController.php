@@ -28,7 +28,7 @@ class RoomController extends Controller
             $user->save();
         }
 
-        $nursery->load(['rooms' => fn ($query) => $query->withoutGlobalScope('visible')->orderBy('name')]);
+        $nursery->load(['rooms' => fn ($query) => $query->withoutGlobalScope('visible')->withCount('children')->orderBy('name')]);
 
         return view('rooms.create', compact('nursery'));
     }
@@ -58,7 +58,7 @@ class RoomController extends Controller
         $this->normalizeTimeInputs($request, ['ratio_time_from', 'ratio_time_to']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => \App\Support\RoomName::rules($nursery->id),
             'is_visible' => ['nullable', 'boolean'],
             'short_description' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
@@ -113,7 +113,7 @@ class RoomController extends Controller
         $this->normalizeTimeInputs($request, ['ratio_time_from', 'ratio_time_to']);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => \App\Support\RoomName::rules($nursery->id, $room->id),
             'is_visible' => ['nullable', 'boolean'],
             'short_description' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
@@ -152,6 +152,39 @@ class RoomController extends Controller
         }
 
         return redirect()->route('rooms.edit', $room)->with('status', 'Room updated.');
+    }
+
+    /**
+     * Deletes a room (owner only). Blocked while children are in it; logs keep their history
+     * and simply lose the room link, and the room's dashboard layout is removed.
+     */
+    public function destroy(Room $room)
+    {
+        $user = Auth::user();
+        $nursery = $this->resolveNursery($user);
+        if (!$nursery || $room->nursery_id !== $nursery->id || $user->role !== 'nursery') {
+            abort(403);
+        }
+
+        $children = \App\Models\Child::where('room_id', $room->id)->count();
+        if ($children > 0) {
+            $message = "{$room->name} still has {$children} " . ($children === 1 ? 'child' : 'children') . '. Move them to another room before deleting it.';
+            if (request()->expectsJson()) {
+                return response()->json(['message' => $message, 'errors' => ['room' => [$message]]], 422);
+            }
+
+            return redirect()->route('rooms.create')->withErrors(['room' => $message]);
+        }
+
+        \App\Models\HomeCustomization::where('room_id', $room->id)->delete();
+        $name = $room->name;
+        $room->delete();
+
+        if (request()->expectsJson()) {
+            return response()->json(['message' => "{$name} deleted."]);
+        }
+
+        return redirect()->route('rooms.create')->with('status', "{$name} deleted.");
     }
 
     private function normalizeTimeInputs(Request $request, array $fields)

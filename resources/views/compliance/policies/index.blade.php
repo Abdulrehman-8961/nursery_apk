@@ -6,7 +6,7 @@
 <div class="container policy-library">
     <div class="page-hero">
         <div><span class="hero-tag">Compliance / Reference documents</span><h1 class="display-6 fw-bold mb-2">Policies</h1><p class="text-muted mb-0">Six organised sections with policy dates, status, review and version history. Evidence and operational logs remain in their own modules.</p></div>
-        <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('compliance.index') }}">Compliance</a><a class="btn btn-outline-primary" href="{{ route('compliance.policies.index', ['due' => 1]) }}">Review due</a></div>
+        <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('ofsted-ready.inspection-dashboard') }}">Ofsted readiness</a><a class="btn btn-outline-primary" href="{{ route('compliance.policies.index', ['due' => 1]) }}">Review due</a></div>
     </div>
 
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
@@ -22,7 +22,7 @@
             <div class="list-group list-group-flush">
                 @foreach($items as $policy)
                     <a class="list-group-item list-group-item-action policy-row" href="{{ route('compliance.policies.show', $policy) }}">
-                        <div><strong>{{ $policy->title }}</strong><div class="small text-muted">Version {{ $policy->version }} · last reviewed {{ $policy->last_reviewed_at?->format('d M Y') ?: 'not set' }} · next {{ $policy->next_review_at?->format('d M Y') ?: 'not set' }}</div></div>
+                        <div><strong>{{ $policy->title }}</strong><div class="small text-muted">Version {{ $policy->version }} · last reviewed {{ $policy->last_reviewed_at?->format('d/m/Y') ?: 'not set' }} · next {{ $policy->next_review_at?->format('d/m/Y') ?: 'not set' }}</div></div>
                         <div class="text-end"><span class="badge {{ !$policy->is_applicable ? 'bg-secondary' : ($policy->next_review_at?->lte(today()) ? 'bg-warning text-dark' : 'bg-success') }}">{{ !$policy->is_applicable ? 'Not applicable' : ($policy->next_review_at?->lte(today()) ? 'Review due' : ucfirst($policy->status)) }}</span></div>
                     </a>
                 @endforeach

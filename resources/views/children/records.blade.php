@@ -141,7 +141,7 @@
                                 <td>
                                     @if ($child->parent_form_submitted_at)
                                         <span class="badge bg-success">Submitted</span>
-                                        <div class="small text-muted">{{ $child->parent_form_submitted_at->format('d M Y') }}</div>
+                                        <div class="small text-muted">{{ $child->parent_form_submitted_at->format('d/m/Y') }}</div>
                                     @elseif ($child->allow_parent_edit && $child->parent_form_token)
                                         <span class="badge bg-warning text-dark">Pending</span>
                                     @elseif ($child->allow_parent_edit)

@@ -33,7 +33,7 @@ class LogTest extends TestCase
     protected function tearDown(): void
     {
         foreach ($this->uploadedPaths as $path) {
-            @unlink(public_path($path));
+            @unlink((string) \App\Support\Uploads::path($path));
         }
         parent::tearDown();
     }
@@ -111,8 +111,8 @@ class LogTest extends TestCase
 
         $this->assertCount(1, $photo->image_paths);
         $this->assertTrue($photo->add_to_portfolio);
-        $this->assertFileExists(public_path($photo->image_paths[0]));
-        $this->assertStringContainsString('public/uploads/photo-images/', $response->json('data.images.0.url'));
+        $this->assertFileExists((string) \App\Support\Uploads::path($photo->image_paths[0]));
+        $this->assertStringContainsString('/files/photo-images/', $response->json('data.images.0.url'));
     }
 
     public function test_validation_errors_use_api_field_names()

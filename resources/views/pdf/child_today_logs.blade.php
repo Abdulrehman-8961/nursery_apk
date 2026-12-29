@@ -22,7 +22,7 @@
     $roomName = $child->room?->name ?? 'Not assigned';
     $logoSrc = null;
     if (!empty($nursery?->logo_path)) {
-        $logoPath = public_path($nursery->logo_path);
+        $logoPath = \App\Support\Uploads::path($nursery->logo_path);
         if (is_file($logoPath)) {
             $logoSrc = $logoPath;
         }
@@ -386,7 +386,7 @@
                 </td>
                 <td class="doc-meta">
                     <div class="doc-label">Daily Child Log</div>
-                    <div class="doc-date">{{ $today->format('d M Y') }}</div>
+                    <div class="doc-date">{{ $today->format('d/m/Y') }}</div>
                     <div class="doc-generated">Generated {{ $generatedAt->format('g:i A') }}</div>
                 </td>
             </tr>
@@ -412,7 +412,7 @@
             <tr>
                 <td>
                     <span class="label">Date</span>
-                    <span class="value">{{ $today->format('d M Y') }}</span>
+                    <span class="value">{{ $today->format('d/m/Y') }}</span>
                 </td>
                 <td>
                     <span class="label">Child</span>

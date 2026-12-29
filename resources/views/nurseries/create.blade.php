@@ -1,14 +1,19 @@
 @extends('layouts.app')
 
-@section('page_heading', 'Nursery Setup')
+@section('page_heading', isset($nursery) && $nursery ? 'Nursery details' : 'Nursery Setup')
 
 @section('content')
     <div class="container">
         <div class="page-hero">
             <div class="page-hero-main">
                 <span class="hero-tag">Nursery setup</span>
-                <h1 class="page-title">Create your nursery</h1>
-                <p class="page-subtitle">Complete the details below to unlock your admin dashboard.</p>
+                @if ($nursery)
+                    <h1 class="page-title">Nursery details</h1>
+                    <p class="page-subtitle">Update {{ $nursery->name }}'s details. Changes show across the website and the app.</p>
+                @else
+                    <h1 class="page-title">Create your nursery</h1>
+                    <p class="page-subtitle">Complete the details below to unlock your admin dashboard.</p>
+                @endif
             </div>
         </div>
 
@@ -26,7 +31,7 @@
                 <div class="small mb-1">As soon as you save this nursery, subscription payment will be required
                     automatically.</div>
                 <div class="small">Monthly amount: {{ $paymentAmount }} GBP | Link valid till:
-                    {{ optional($paymentLink->valid_until)->format('M d, Y') }}</div>
+                    {{ optional($paymentLink->valid_until)->format('d/m/Y') }}</div>
             </div>
         @endif
 
@@ -169,7 +174,7 @@
                                     <div class="logo-card">
                                         <div class="logo-preview">
                                             @if (!empty($nursery?->logo_path))
-                                                <img src="{{ asset('public/' . $nursery->logo_path) }}"
+                                                <img src="{{ \App\Support\Uploads::url($nursery->logo_path) }}"
                                                     alt="Nursery logo">
                                             @else
                                                 <span>Upload logo</span>

@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'Something went wrong')
+@section('code', 'Error 500')
+@section('heading', 'Something went wrong on our side')
+@section('message', 'We could not finish this request. Nothing you did caused it. Please try again in a moment, and if it keeps happening, let us know.')

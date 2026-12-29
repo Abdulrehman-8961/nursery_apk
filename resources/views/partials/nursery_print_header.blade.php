@@ -21,12 +21,12 @@
     $logoSrc = null;
     if (!empty($nursery?->logo_path)) {
         if ($mode === 'pdf') {
-            $path = public_path($nursery->logo_path);
+            $path = \App\Support\Uploads::path($nursery->logo_path);
             if (is_file($path)) {
                 $logoSrc = $path;
             }
         } else {
-            $logoSrc = asset('public/' . ltrim($nursery->logo_path, '/'));
+            $logoSrc = \App\Support\Uploads::url(ltrim($nursery->logo_path, '/'));
         }
     }
 

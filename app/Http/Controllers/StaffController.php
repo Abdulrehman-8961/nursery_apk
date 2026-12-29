@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HandlesUploads;
 use App\Mail\StaffInvitationMail;
 use App\Models\Room;
 use App\Models\StaffInvitation;
@@ -17,6 +18,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class StaffController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -74,6 +77,20 @@ class StaffController extends Controller
         return view('staff.create', compact('nursery', 'rooms'));
     }
 
+    /** A blank new-staff form to fill in by hand in the office. */
+    public function blankForm()
+    {
+        $user = Auth::user();
+        abort_unless(($user->role ?? null) === 'nursery', 403);
+        $nursery = $user->nursery ?? $user->ownedNursery;
+        abort_if(!$nursery, 404);
+        $rooms = Room::where('nursery_id', $nursery->id)->visible()->orderBy('name')->get();
+
+        return Pdf::loadView('pdf.staff_blank_form', compact('nursery', 'rooms'))
+            ->setPaper('a4', 'portrait')
+            ->download('new-staff-form.pdf');
+    }
+
     public function store(Request $request)
     {
         $user = Auth::user();
@@ -126,6 +143,8 @@ class StaffController extends Controller
         $user = Auth::user();
         $nursery = $user?->nursery ?? $user?->ownedNursery;
         abort_unless($nursery && (int) $staff->nursery_id === (int) $nursery->id && $staff->role === 'staff', 403);
+        // Staff may print only their own profile (it holds personal details).
+        abort_unless($user->role === 'nursery' || (int) $user->id === (int) $staff->id, 403);
         $staff->load(['rooms', 'staffDocuments']);
 
         return Pdf::loadView('pdf.staff_profile', compact('nursery', 'staff'))
@@ -174,26 +193,7 @@ class StaffController extends Controller
             abort(403);
         }
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'dbs_expiry_date' => ['nullable', 'date'],
-            'training_certificate_expiry_date' => ['nullable', 'date'],
-            'staff_profile_details' => ['nullable', 'array'],
-            'staff_profile_details.preferred_name' => ['nullable', 'string', 'max:255'],
-            'staff_profile_details.date_of_birth' => ['nullable', 'date'],
-            'staff_profile_details.phone' => ['nullable', 'string', 'max:50'],
-            'staff_profile_details.address' => ['nullable', 'string', 'max:1000'],
-            'staff_profile_details.national_insurance_number' => ['nullable', 'string', 'max:50'],
-            'staff_profile_details.job_title' => ['nullable', 'string', 'max:255'],
-            'staff_profile_details.start_date' => ['nullable', 'date'],
-            'staff_profile_details.employment_type' => ['nullable', 'string', 'max:100'],
-            'staff_profile_details.qualification' => ['nullable', 'string', 'max:255'],
-            'staff_profile_details.dbs_number' => ['nullable', 'string', 'max:100'],
-            'staff_profile_details.paediatric_first_aid_expiry' => ['nullable', 'date'],
-            'staff_profile_details.emergency_contact_name' => ['nullable', 'string', 'max:255'],
-            'staff_profile_details.emergency_contact_relationship' => ['nullable', 'string', 'max:100'],
-            'staff_profile_details.emergency_contact_phone' => ['nullable', 'string', 'max:50'],
-            'staff_profile_details.notes' => ['nullable', 'string', 'max:2000'],
+        $validated = $request->validate($this->profileRules() + [
             'rooms' => ['nullable', 'array'],
             'rooms.*' => ['integer'],
         ]);
@@ -221,6 +221,77 @@ class StaffController extends Controller
         $staff->rooms()->sync($rooms);
 
         return redirect()->route('staff.index')->with('status', 'Staff member updated.');
+    }
+
+    /** Profile fields only the nursery owner sets; staff see them on "My Profile" but cannot change them. */
+    public const OWNER_ONLY_PROFILE_FIELDS = ['job_title', 'employment_type', 'start_date', 'notes'];
+
+    /**
+     * "My Profile": a staff member fills in their own staff file details (personal,
+     * qualification, checks, emergency contact). Rooms and employment stay with the owner.
+     */
+    public function myProfile()
+    {
+        $user = Auth::user();
+        abort_unless(($user->role ?? null) === 'staff' && $user->nursery_id, 403);
+
+        $staff = $user->load('rooms');
+        $nursery = $user->nursery;
+        $rooms = $staff->rooms;
+        $selfService = true;
+
+        return view('staff.edit', compact('nursery', 'staff', 'rooms', 'selfService'));
+    }
+
+    public function updateMyProfile(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless(($user->role ?? null) === 'staff' && $user->nursery_id, 403);
+
+        $rules = collect($this->profileRules())
+            ->reject(fn ($rule, $field) => in_array(\Illuminate\Support\Str::after($field, 'staff_profile_details.'), self::OWNER_ONLY_PROFILE_FIELDS, true))
+            ->all();
+        $validated = $request->validate($rules);
+
+        $current = $user->staff_profile_details ?? [];
+        $submitted = collect($validated['staff_profile_details'] ?? [])
+            ->except(self::OWNER_ONLY_PROFILE_FIELDS)
+            ->map(fn ($value) => $value === '' ? null : $value)
+            ->all();
+
+        $user->name = $validated['name'];
+        $user->dbs_expiry_date = $validated['dbs_expiry_date'] ?? null;
+        $user->training_certificate_expiry_date = $validated['training_certificate_expiry_date'] ?? null;
+        $user->staff_profile_details = array_merge($current, $submitted);
+        $user->save();
+
+        return redirect()->route('staff.my-profile')->with('status', 'Your profile has been saved.');
+    }
+
+    /** Validation for the staff file fields shared by the owner's edit page and "My Profile". */
+    private function profileRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'dbs_expiry_date' => ['nullable', 'date'],
+            'training_certificate_expiry_date' => ['nullable', 'date'],
+            'staff_profile_details' => ['nullable', 'array'],
+            'staff_profile_details.preferred_name' => ['nullable', 'string', 'max:255'],
+            'staff_profile_details.date_of_birth' => ['nullable', 'date'],
+            'staff_profile_details.phone' => ['nullable', 'string', 'max:50'],
+            'staff_profile_details.address' => ['nullable', 'string', 'max:1000'],
+            'staff_profile_details.national_insurance_number' => ['nullable', 'string', 'max:50'],
+            'staff_profile_details.job_title' => ['nullable', 'string', 'max:255'],
+            'staff_profile_details.start_date' => ['nullable', 'date'],
+            'staff_profile_details.employment_type' => ['nullable', 'string', 'max:100'],
+            'staff_profile_details.qualification' => ['nullable', 'string', 'max:255'],
+            'staff_profile_details.dbs_number' => ['nullable', 'string', 'max:100'],
+            'staff_profile_details.paediatric_first_aid_expiry' => ['nullable', 'date'],
+            'staff_profile_details.emergency_contact_name' => ['nullable', 'string', 'max:255'],
+            'staff_profile_details.emergency_contact_relationship' => ['nullable', 'string', 'max:100'],
+            'staff_profile_details.emergency_contact_phone' => ['nullable', 'string', 'max:50'],
+            'staff_profile_details.notes' => ['nullable', 'string', 'max:2000'],
+        ];
     }
 
     public function destroy(User $staff)
@@ -346,17 +417,5 @@ class StaffController extends Controller
         }
 
         return redirect()->route('staff.index')->with('status', 'Invitation sent.');
-    }
-
-    private function deleteUpload(?string $path): void
-    {
-        if (!$path) {
-            return;
-        }
-
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 }

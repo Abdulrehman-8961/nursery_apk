@@ -1,0 +1,259 @@
+/* Dashboard (home) styles, moved out of home.blade.php. */
+.dashboard-topbar .topbar-title:has(.home-topbar-welcome) {
+    display: none;
+}
+
+.dashboard-topbar .home-topbar-welcome {
+    display: none;
+}
+
+.dashboard-topbar .home-reference-topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 16px;
+}
+
+/* The reference dashboard uses a compact, full-width header. Keep the
+   application header structure intact and scope these dimensions to
+   the dashboard only. */
+.dashboard-topbar:has(.home-reference-topbar) {
+    min-height: 67px;
+    height: 67px;
+    padding: 0 20px;
+}
+
+.dashboard-content:has(.nf-reference-dashboard) {
+    padding: 14px 20px 24px;
+}
+
+.dashboard-topbar .home-reference-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(460px, 100%);
+    min-height: 38px;
+    margin: 0;
+    padding: 0 13px;
+    border: 1px solid #d9e1e7;
+    border-radius: 6px;
+    color: #64748b;
+    background: #fbfcfd;
+}
+
+.dashboard-topbar .home-reference-search:focus-within {
+    border-color: #8fcdb6;
+    box-shadow: 0 0 0 3px rgba(16, 150, 99, .1);
+}
+
+.dashboard-topbar .home-reference-search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    color: #17233b;
+    background: transparent;
+    font-size: 13px;
+}
+
+.dashboard-topbar .home-reference-search input::placeholder {
+    color: #718096;
+}
+
+.dashboard-topbar .home-reference-date {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    color: #17233b;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dashboard-topbar .home-reference-date i {
+    color: #0b6d68;
+    font-size: 16px;
+}
+
+.dashboard-topbar .home-reference-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px solid #dcebef;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-topbar .home-reference-time small {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.dashboard-topbar .home-reference-alerts {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    color: #0d5260;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 18px;
+}
+
+.dashboard-topbar .home-reference-alerts::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ef2538;
+}
+
+.dashboard-topbar .home-reference-alerts:hover,
+.dashboard-topbar .home-reference-alerts:focus {
+    color: #087765;
+    background: #e9f6f2;
+}
+
+.dashboard-topbar:has(.home-reference-topbar) .user-meta {
+    display: none !important;
+}
+
+.dashboard-topbar:has(.home-reference-topbar) .user-menu::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-left: 3px;
+    border-right: 1.5px solid #29455a;
+    border-bottom: 1.5px solid #29455a;
+    transform: rotate(45deg) translateY(-2px);
+}
+
+.dashboard-content:has(.nf-reference-dashboard) {
+    background: #f5f8fa;
+}
+
+@media (max-width: 991.98px) {
+    .dashboard-topbar .home-reference-topbar {
+        gap: 8px;
+        margin-left: 8px;
+    }
+
+    .dashboard-topbar .home-reference-date {
+        display: none;
+    }
+
+    .dashboard-topbar .home-reference-search {
+        width: auto;
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .dashboard-topbar .home-reference-topbar {
+        margin-left: 4px;
+    }
+
+    .dashboard-topbar .home-reference-search input {
+        font-size: 12px;
+    }
+}
+
+/* Quick action groups: type buttons at the top of each form (section 5). */
+.qa-type-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(31, 42, 55, 0.08);
+}
+
+/* Quick action group tiles (section 5), in the same pastel colours as the old tiles. */
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group] { background: linear-gradient(145deg, #eef5ff 0%, #f8fbff 100%); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group] .home-action-icon { color: #2563eb; background: rgba(37, 99, 235, 0.1); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="arrive_leave"],
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="learning"] { background: linear-gradient(145deg, #eefaf3 0%, #f7fffb 100%); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="arrive_leave"] .home-action-icon,
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="learning"] .home-action-icon { color: #009a4e; background: rgba(0, 154, 78, 0.12); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="food"] { background: linear-gradient(145deg, #fff4e8 0%, #fffaf4 100%); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="food"] .home-action-icon { color: #c2620a; background: rgba(194, 98, 10, 0.12); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="sleep"] { background: linear-gradient(145deg, #f3efff 0%, #faf8ff 100%); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="sleep"] .home-action-icon { color: #6d28d9; background: rgba(109, 40, 217, 0.1); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="health"],
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="incident"] { background: linear-gradient(145deg, #fff0f3 0%, #fff8fa 100%); }
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="health"] .home-action-icon,
+.nf-reference-dashboard.nf-dashboard .home-action-grid [data-qa-group="incident"] .home-action-icon { color: #e11d48; background: rgba(225, 29, 72, 0.1); }
+
+/* Child sign in / out: bigger photos, a clear tick on the chosen child, live status line. */
+.sign-modal .message-children { gap: 0.75rem; }
+.sign-modal .message-child { position: relative; }
+.sign-modal .message-child-avatar { width: 64px; height: 64px; font-size: 1.4rem; }
+.sign-modal .message-child input:checked ~ .message-child-avatar {
+  outline: 3px solid #009a4e;
+  outline-offset: 2px;
+}
+.sign-modal .message-child input:checked ~ .message-child-avatar::after {
+  content: "\2713";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #009a4e;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
+.sign-modal .message-child-avatar { position: relative; }
+.sign-status { font-weight: 700; margin-bottom: 0.6rem; }
+.sign-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1090;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background: #1f2a37;
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+}
+.sign-undo-toast .btn { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+
+/* Section 5: field choices for each log type are set in Settings > Labels, not inside the forms. */
+.modal .bottle-customize-row,
+.modal .bottle-customize,
+.modal [data-activity-customize], .modal [data-bath-customize], .modal [data-behavior-customize],
+.modal [data-bottle-customize], .modal [data-cup-customize], .modal [data-health-customize],
+.modal [data-milestone-customize], .modal [data-mood-customize], .modal [data-need-customize],
+.modal [data-solid-customize] {
+  display: none !important;
+}
+
+.nf-coming-up-item + .nf-coming-up-item { border-top: 1px solid rgba(31, 42, 55, 0.08); }
+.nf-coming-up-date { min-width: 44px; padding: 4px 6px; border-radius: 10px; background: rgba(37, 99, 235, 0.08); line-height: 1.1; }
+
+.nf-reference-dashboard .nf-reference-summary .nf-reference-sign-button.staff-sign { background: #2563eb; text-decoration: none; }
+
+/* Section 5: absent children are smaller and come after the children who are here. */
+.nf-children-grid .nf-child-card[data-child-status="absent"] { order: 1; opacity: 0.8; }
+.nf-children-grid .nf-child-card[data-child-status="absent"] .nf-last-action,
+.nf-children-grid .nf-child-card[data-child-status="absent"] .nf-child-quick-actions,
+.nf-children-grid .nf-child-card[data-child-status="absent"] .nf-child-actions { display: none; }

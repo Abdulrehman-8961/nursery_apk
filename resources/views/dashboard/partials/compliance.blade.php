@@ -1,7 +1,7 @@
                     <div class="nf-card nf-compliance-card" data-dashboard-part="today-compliance">
                         <div class="nf-card-header nf-side-header">
-                            <h2 class="nf-card-title">Today's Compliance</h2>
-                            <a class="nf-side-link" href="{{ route('reports.index') }}">View report</a>
+                            <h2 class="nf-card-title">{{ __('Today\'s Compliance') }}</h2>
+                            <a class="nf-side-link" href="{{ route('reports.index') }}">{{ __('View report') }}</a>
                         </div>
                         <div class="nf-compliance-list">
                             @foreach ($complianceRows as $row)

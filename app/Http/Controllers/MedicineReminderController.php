@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\MedicineReminder;
 use App\Models\Room;
@@ -11,6 +13,8 @@ use Illuminate\Support\Facades\Auth;
 
 class MedicineReminderController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -159,7 +163,7 @@ class MedicineReminderController extends Controller
         }
 
         $imagePaths = $medicineReminder->image_paths ?? [];
-        $removeImages = $request->input('remove_medicine_reminder_images', []);
+        $removeImages = $this->removableUploads($imagePaths, $request->input('remove_medicine_reminder_images', []));
         if (!empty($removeImages)) {
             $imagePaths = array_values(array_filter($imagePaths, function ($path) use ($removeImages) {
                 return !in_array($path, $removeImages, true);
@@ -237,21 +241,7 @@ class MedicineReminderController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('medicine_reminder_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 
     private function resolveRepeatSettings(Request $request): array

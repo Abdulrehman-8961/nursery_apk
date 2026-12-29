@@ -136,22 +136,22 @@
         <div class="section-card mb-3">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title">Urgent Alerts</h2>
+                    <h2 class="section-title">{{ __('Urgent Alerts') }}</h2>
                     <p class="section-subtitle mb-0">
-                        {{ $selectedRoomName }} alerts for {{ \Illuminate\Support\Carbon::parse($selectedDate)->format('d M Y') }}.
+                        {{ $selectedRoomName }} alerts for {{ \Illuminate\Support\Carbon::parse($selectedDate)->format('d/m/Y') }}.
                     </p>
                 </div>
                 <a class="btn btn-outline-secondary btn-sm"
                     href="{{ route('home', array_filter(['room_id' => $selectedRoomId, 'date' => $selectedDate])) }}">
-                    Back to dashboard
+                    {{ __('Back to dashboard') }}
                 </a>
             </div>
 
             <form class="alerts-toolbar" method="GET" action="{{ route('home.alerts') }}">
                 <div>
-                    <label class="form-label">Room</label>
+                    <label class="form-label">{{ __('Room') }}</label>
                     <select class="form-select" name="room_id">
-                        <option value="">All rooms</option>
+                        <option value="">{{ __('All rooms') }}</option>
                         @foreach ($rooms as $room)
                             <option value="{{ $room->id }}" @selected((string) $selectedRoomId === (string) $room->id)>
                                 {{ $room->name }}
@@ -160,17 +160,17 @@
                     </select>
                 </div>
                 <div>
-                    <label class="form-label">Date</label>
+                    <label class="form-label">{{ __('Date') }}</label>
                     <input type="date" class="form-control" name="date" value="{{ $selectedDate }}">
                 </div>
-                <button type="submit" class="btn btn-primary">Apply</button>
+                <button type="submit" class="btn btn-primary">{{ __('Apply') }}</button>
             </form>
         </div>
 
         <div class="section-card">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title">All Alerts</h2>
+                    <h2 class="section-title">{{ __('All Alerts') }}</h2>
                     <p class="section-subtitle mb-0">{{ $alertItems->count() }} alert{{ $alertItems->count() === 1 ? '' : 's' }} found.</p>
                 </div>
             </div>

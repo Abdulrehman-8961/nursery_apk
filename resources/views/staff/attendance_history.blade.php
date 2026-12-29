@@ -8,7 +8,7 @@
         <div class="section-header align-items-start">
             <div>
                 <h2 class="section-title">Sign history</h2>
-                <p class="section-subtitle mb-0">{{ $staff->name }} - {{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}</p>
+                <p class="section-subtitle mb-0">{{ $staff->name }} - {{ \Carbon\Carbon::parse($selectedDate)->format('d/m/Y') }}</p>
             </div>
             <div class="d-flex flex-wrap gap-2 phase-four-card-actions">
                 <a class="btn btn-outline-secondary btn-sm" href="{{ route('staff.records.sign-in-out', ['date' => $selectedDate]) }}">Back</a>
@@ -78,7 +78,7 @@
                             @php
                                 $duration = null;
                                 if ($session->checked_in_at && $session->checked_out_at) {
-                                    $minutes = $session->checked_in_at->diffInMinutes($session->checked_out_at);
+                                    $minutes = (int) abs($session->checked_in_at->diffInMinutes($session->checked_out_at));
                                     $hours = intdiv($minutes, 60);
                                     $remaining = $minutes % 60;
                                     $duration = trim(($hours ? $hours . 'h ' : '') . ($remaining ? $remaining . 'm' : ''));

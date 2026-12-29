@@ -7,7 +7,7 @@
     $typeLabel = $type ? ucfirst(str_replace('_', ' ', $type)) : 'Sign update';
     $nurseryName = $sign->nursery?->name ?? config('app.name');
     $roomName = $sign->room?->name ?? null;
-    $logoUrl = !empty($sign->nursery?->logo_path) ? asset('public/' . $sign->nursery->logo_path) : null;
+    $logoUrl = !empty($sign->nursery?->logo_path) ? \App\Support\Uploads::url($sign->nursery->logo_path) : null;
     $signedInAt = $signedInAt ?? null;
     $activityRows = $activityRows ?? [];
     $summaryHeadline = $summaryHeadline ?? '';
@@ -76,7 +76,7 @@
             <table style="width:100%; border-collapse:collapse; font-size:14px;">
                 <tr>
                     <td style="padding:8px 0; color:#6b7280; width:160px;">Date & time</td>
-                    <td style="padding:8px 0; font-weight:600;">{{ optional($when)->format('d M Y, g:i A') }}</td>
+                    <td style="padding:8px 0; font-weight:600;">{{ optional($when)->format('d/m/Y g:i A') }}</td>
                 </tr>
                 @if ($roomName)
                     <tr>
@@ -121,7 +121,7 @@
                         @if ($signedInAt)
                             From {{ $signedInAt->format('g:i A') }} to {{ optional($when)->format('g:i A') }}
                         @else
-                            {{ optional($when)->format('d M Y') }}
+                            {{ optional($when)->format('d/m/Y') }}
                         @endif
                     </div>
                     @if ($summaryText !== '' || !empty($activitySections))

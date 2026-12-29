@@ -22,6 +22,21 @@ class RiskAssessmentController extends ApiController
     }
 
     /**
+     * The website's "Print" of the weekly tick sheet (Mon–Fri ticks and Action Taken) as a PDF.
+     * Query: date (Y-m-d, default today).
+     */
+    public function sheetPdf(Request $request)
+    {
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $data = $this->forwarder()->viewData(WebRiskAssessmentController::class, 'index', $request->only('date'));
+        abort_unless($data, 404);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.risk_assessment_sheet', $data)
+            ->setPaper('a4', 'landscape')
+            ->download('risk-assessment-' . $data['weekStart'] . '.pdf');
+    }
+
+    /**
      * {type} = weekly | daily.
      */
     public function check(RiskCheckRequest $request, string $type)

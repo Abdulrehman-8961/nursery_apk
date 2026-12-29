@@ -1,0 +1,13 @@
+# Uploaded files are private: children's photos, IDs, medical and staff documents.
+# Pages link to them only through signed /files/... addresses (App\Support\Uploads), and
+# `php artisan uploads:move-private` moves anything still here out of the web root.
+# Nothing in this folder may be opened, listed or run directly.
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

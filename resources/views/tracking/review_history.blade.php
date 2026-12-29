@@ -31,7 +31,7 @@
                     <tr>
                         <td><div class="fw-semibold">{{ $item->child?->name ?? 'Removed child' }}</div><small class="text-muted">{{ $item->child?->room?->name ?? 'No room' }}</small></td>
                         <td>{{ $isTwentySeven ? ($item->child?->date_of_birth ? (int)$item->child->date_of_birth->diffInMonths($item->review_date).' months' : 'Unknown') : ($item->term ?: 'Not set') }}</td>
-                        <td>{{ $item->review_date->format('d M Y') }}</td>
+                        <td>{{ $item->review_date->format('d/m/Y') }}</td>
                         <td>{{ $item->keyPerson?->name ?? 'Not assigned' }}</td>
                         @if(!$isTwentySeven)<td><div class="small fw-semibold">{{ $completion['completed'] }}/{{ $completion['total'] }}</div><div class="progress" style="height:6px;min-width:100px"><div class="progress-bar" style="width:{{ $completion['percent'] }}%"></div></div></td>@endif
                         <td><span class="badge {{ $item->status === 'draft' ? 'bg-warning text-dark' : 'bg-success' }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span></td>

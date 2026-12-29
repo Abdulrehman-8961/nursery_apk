@@ -56,6 +56,29 @@ class SquarePaymentService
         ];
     }
 
+    /** Free trial: save the card on the nursery's Square customer without charging it. */
+    public function saveCard(
+        Nursery $nursery,
+        string $sourceId,
+        ?string $cardholderName = null
+    ): array {
+        $customerId = $this->createCustomerForNursery($nursery);
+        $card = $this->createCard($customerId, $sourceId, $cardholderName ?: $nursery->name, $nursery);
+
+        return [
+            'customer' => ['id' => $customerId],
+            'card' => $card,
+        ];
+    }
+
+    /** Remove a saved card so it can never be charged again (trial cancelled). */
+    public function disableCard(string $cardId): void
+    {
+        $this->decodeResponse(
+            $this->request()->send('POST', $this->baseUrl() . '/v2/cards/' . rawurlencode($cardId) . '/disable')
+        );
+    }
+
     public function chargeSavedCard(Nursery $nursery): array
     {
         if (!$nursery->gateway_customer_id || !$nursery->gateway_payment_method_id) {
@@ -109,7 +132,15 @@ class SquarePaymentService
     private function createCustomerForNursery(Nursery $nursery): string
     {
         if ($nursery->payment_gateway === 'square' && $nursery->gateway_customer_id) {
-            return (string) $nursery->gateway_customer_id;
+            // Reuse the saved customer only if it still exists in this Square account (it is gone
+            // when the Square keys/account changed); otherwise a new customer is created below.
+            $response = $this->request()->get($this->baseUrl() . '/v2/customers/' . rawurlencode((string) $nursery->gateway_customer_id));
+            if ($response->successful()) {
+                return (string) $nursery->gateway_customer_id;
+            }
+            if ($response->status() !== 404) {
+                throw new RuntimeException($this->errorMessage($response));
+            }
         }
 
         $owner = $nursery->owner;

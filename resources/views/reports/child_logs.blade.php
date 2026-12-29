@@ -35,7 +35,7 @@
                 <select name="entity_type" class="form-select">
                     <option value="">All types</option>
                     @foreach ($entityTypes as $t)
-                        <option value="{{ $t }}" @selected(($filters['entity_type'] ?? '') === $t)>{{ ucfirst($t) }}</option>
+                        <option value="{{ $t }}" @selected(($filters['entity_type'] ?? '') === $t)>{{ $t === 'diaper' ? __('Nappy') : ucfirst($t) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -47,7 +47,7 @@
                 <label class="form-label">To</label>
                 <input type="date" name="to" class="form-control" value="{{ $filters['to'] ?? '' }}">
             </div>
-            <div class="col-md-12 d-flex gap-2 justify-content-end">
+            <div class="col-md-12 d-flex flex-wrap gap-2 justify-content-end nf-filter-actions">
                 <a class="btn btn-outline-secondary" href="{{ route('reports.child-logs.index') }}">Reset</a>
                 <button type="submit" class="btn btn-primary">Apply</button>
                 <a class="btn btn-outline-secondary btn-sm align-content-center" href="{{ route('reports.child-logs.export.csv', request()->query()) }}">Export CSV</a>
@@ -103,7 +103,7 @@
                                 <div class="text-muted small">{{ $log->user?->role ?? '' }}</div>
                             </td>
                             <td class="text-uppercase small fw-semibold">{{ $log->action }}</td>
-                            <td class="text-capitalize">{{ $log->entity_type }}</td>
+                            <td class="text-capitalize">{{ $log->entity_type === 'diaper' ? __('Nappy') : $log->entity_type }}</td>
                             <td>{{ $childNames ?: '—' }}</td>
                             <td class="small">{{ !empty($detailsParts) ? implode(' | ', $detailsParts) : '—' }}</td>
                         </tr>

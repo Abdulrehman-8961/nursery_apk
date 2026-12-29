@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Lesson;
 use App\Models\Room;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class LessonController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -266,7 +270,7 @@ class LessonController extends Controller
             + (int) ($validated['lesson_duration_minutes'] ?? 0);
 
         if ($durationMinutes === 0 && $recordedAt && $untilAt) {
-            $durationMinutes = $recordedAt->diffInMinutes($untilAt);
+            $durationMinutes = (int) abs($recordedAt->diffInMinutes($untilAt));
         }
 
         return [$recordedAt, $untilAt, $durationMinutes];
@@ -278,15 +282,7 @@ class LessonController extends Controller
         $mimeType = $file->getClientMimeType();
         $fileSize = $file->getSize();
 
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-
-        $extension = $file->getClientOriginalExtension() ?: 'bin';
-        $filename = uniqid('lesson_', true) . '.' . $extension;
-        $file->move($destination, $filename);
-        $path = 'uploads/' . $folder . '/' . $filename;
+        $path = Uploads::store($file, $folder);
 
         return [
             'path' => $path,
@@ -294,14 +290,6 @@ class LessonController extends Controller
             'mime_type' => $mimeType,
             'file_size' => $fileSize,
         ];
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 
     private function resolveNursery($user)

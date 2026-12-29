@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Message;
 use App\Models\Room;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class MessageController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -132,8 +136,8 @@ class MessageController extends Controller
             'remove_message_images.*' => ['string'],
         ]);
 
-        $removeImages = $request->input('remove_message_images', []);
         $imagePaths = $message->image_paths ?? [];
+        $removeImages = $this->removableUploads($imagePaths, $request->input('remove_message_images', []));
         if (!empty($removeImages)) {
             $imagePaths = array_values(array_filter($imagePaths, function ($path) use ($removeImages) {
                 return !in_array($path, $removeImages, true);
@@ -244,20 +248,6 @@ class MessageController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('msg_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 }

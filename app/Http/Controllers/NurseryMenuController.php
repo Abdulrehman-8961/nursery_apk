@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\NurseryMenu;
+use App\Models\NurseryMenuTemplate;
+use App\Support\MenuLayout;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,10 +47,9 @@ class NurseryMenuController extends Controller
             'nursery' => $nursery,
             'menu' => $menu,
             'menus' => $menus,
-            'menuDays' => $menu?->days?->keyBy('day') ?? collect(),
+            'grid' => MenuLayout::forMenu($menu),
+            'templates' => NurseryMenuTemplate::where('nursery_id', $nursery->id)->orderBy('name')->get(),
             'weekStart' => $weekStart,
-            'days' => self::DAYS,
-            'mealTypes' => self::MEAL_TYPES,
         ]);
     }
 
@@ -62,13 +63,18 @@ class NurseryMenuController extends Controller
             'meals.*' => ['nullable', 'array'],
             'meals.*.*' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            // A week made from a custom template posts its own days and meal columns.
+            'layout' => ['nullable', 'array'],
+            'layout.days' => ['required_with:layout', 'array', 'min:1'],
+            'layout.days.*' => ['string', 'in:' . implode(',', MenuLayout::WEEK_DAYS)],
+            'layout.meals' => ['required_with:layout', 'array', 'min:1', 'max:' . MenuLayout::MAX_MEALS],
+            'layout.meals.*' => ['nullable', 'string', 'max:60'],
         ]);
 
         $timezone = $nursery->timezone ?? config('app.timezone');
         $weekStart = $this->resolveWeekStart($validated['week_start'], $timezone);
-        $meals = $this->normaliseMeals($validated['meals'] ?? []);
 
-        DB::transaction(function () use ($nursery, $validated, $weekStart, $meals) {
+        DB::transaction(function () use ($nursery, $validated, $weekStart) {
             $menu = NurseryMenu::updateOrCreate(
                 [
                     'nursery_id' => $nursery->id,
@@ -80,7 +86,16 @@ class NurseryMenuController extends Controller
                 ]
             );
 
-            foreach ($meals as $day => $mealValues) {
+            if (!empty($validated['layout'])) {
+                $grid = MenuLayout::fromInput($validated['layout'], $validated['meals'] ?? []);
+                MenuLayout::storeWeek($menu, $grid['layout'], $grid['cells']);
+
+                return;
+            }
+
+            // The standard Monday-Friday x 5 meals form (older app versions).
+            $menu->forceFill(['layout' => null, 'meals' => null])->save();
+            foreach ($this->normaliseMeals($validated['meals'] ?? []) as $day => $mealValues) {
                 $menu->days()->updateOrCreate(['day' => $day], $mealValues);
             }
         });

@@ -12,8 +12,8 @@
     </style>
     @php
         $selectedRoomId = old('room_id', $child->room_id);
-        $photoUrl = $child->photo_path ? asset('public/' . $child->photo_path) : null;
-        $collectionPhotoUrl = $child->collection_photo_path ? asset('public/' . $child->collection_photo_path) : null;
+        $photoUrl = $child->photoUrl();
+        $collectionPhotoUrl = $child->collection_photo_path ? \App\Support\Uploads::url($child->collection_photo_path) : null;
         $selectedCollectionWeekdays = collect(old('collection_weekdays', $child->collection_weekdays ?? []));
         $aboutChildDetails = old('about_child_details', $child->about_child_details ?? []);
     @endphp
@@ -25,6 +25,7 @@
                 <p class="text-muted mb-0">Update the child profile and room assignment.</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary" href="{{ route('children.about.download', $child) }}"><i class="fa-solid fa-print me-1"></i>Print About the child</a>
                 <a class="btn btn-outline-secondary" href="{{ route('children.profile.download', $child) }}">Print profile</a>
             </div>
         </div>
@@ -34,6 +35,10 @@
                 <div>
                     <h2 class="section-title">Child profile</h2>
                     <p class="section-subtitle">Keep contact details up to date.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-primary btn-sm" href="{{ route('reports.child-logs.index', ['child_id' => $child->id]) }}"><i class="fa-solid fa-book-open me-1"></i>Daily log</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="{{ route('children.logs.today.download', $child) }}"><i class="fa-solid fa-print me-1"></i>Print today's log</a>
                 </div>
             </div>
 
@@ -51,7 +56,8 @@
                             data-bs-target="#pane-getting-to-know" type="button" role="tab"
                             aria-controls="pane-getting-to-know" aria-selected="false">Getting to know your child</button>
                     </li>
-                    <li class="nav-item" role="presentation">
+                    {{-- Collection is hidden (its details are in About the child); the pane stays so saved data is kept. --}}
+                    <li class="nav-item d-none" role="presentation">
                         <button class="nav-link" id="tab-collection" data-bs-toggle="tab"
                             data-bs-target="#pane-collection" type="button" role="tab"
                             aria-controls="pane-collection" aria-selected="false">Collection</button>
@@ -109,8 +115,8 @@
                                                 value="{{ data_get($aboutChildDetails, 'hebrew_name') }}">
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">Date of birth *</label>
-                                            <input type="date" name="date_of_birth" id="date_of_birth"
+                                            <label class="form-label" for="date_of_birth">Date of birth *</label>
+                                            <input type="date" name="date_of_birth" id="date_of_birth" required max="{{ now()->toDateString() }}"
                                                 class="form-control @error('date_of_birth') is-invalid @enderror"
                                                 value="{{ old('date_of_birth', optional($child->date_of_birth)->format('Y-m-d')) }}">
                                             @error('date_of_birth')
@@ -291,13 +297,7 @@
                                     @error('parent_phone')
                                         <span class="invalid-feedback">{{ $message }}</span>
                                     @enderror
-                                    <input type="hidden" name="parent_receives_text_messages" value="0">
-                                    <div class="form-check mt-2">
-                                        <input class="form-check-input" type="checkbox" id="parentReceivesTextMessages"
-                                            name="parent_receives_text_messages" value="1"
-                                            @checked(old('parent_receives_text_messages', $child->parent_receives_text_messages))>
-                                        <label class="form-check-label" for="parentReceivesTextMessages">This contact receives text messages</label>
-                                    </div>
+                                    @include('children.partials.text_message_toggle', ['name' => 'parent_receives_text_messages', 'id' => 'parentReceivesTextMessages', 'checked' => old('parent_receives_text_messages', $child->parent_receives_text_messages)])
                                 </div>
                                 {{-- <div class="col-md-6 ">
                                     <label class="form-label">Emergency contact name</label>
@@ -360,7 +360,7 @@
                                                     readonly onclick="this.select()">
                                                 @if ($child->parent_form_submitted_at)
                                                     <div class="small text-muted mt-1">Last submitted
-                                                        {{ $child->parent_form_submitted_at->format('d M Y, g:i A') }}.
+                                                        {{ $child->parent_form_submitted_at->format('d/m/Y g:i A') }}.
                                                     </div>
                                                 @endif
                                             </div>
@@ -611,28 +611,7 @@
                                         </label>
                                         @if ($primaryRequired)
                                             @foreach ($primaryRequired->files as $file)
-                                                @php
-                                                    $fileUrl = route('children.required-files.download', $file);
-                                                    $previewUrl = asset('public/' . $file->file_path);
-                                                    $extension = strtolower(
-                                                        pathinfo($file->file_path, PATHINFO_EXTENSION),
-                                                    );
-                                                    $isImage = in_array(
-                                                        $extension,
-                                                        ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-                                                        true,
-                                                    );
-                                                @endphp
-                                                <a class="attachment-box" href="{{ $fileUrl }}" target="_blank"
-                                                    rel="noopener">
-                                                    @if ($isImage)
-                                                        <img src="{{ $previewUrl }}" alt="Attachment preview">
-                                                    @else
-                                                        <div class="attachment-icon">PDF</div>
-                                                    @endif
-                                                    <span
-                                                        class="attachment-name">{{ $file->original_name ?? basename($file->file_path) }}</span>
-                                                </a>
+                                                @include('children.partials.required_file_box', ['file' => $file])
                                             @endforeach
                                         @endif
                                     </div>
@@ -680,28 +659,7 @@
                                                 <span>+</span>
                                             </label>
                                             @foreach ($item->files as $file)
-                                                @php
-                                                    $fileUrl = route('children.required-files.download', $file);
-                                                    $previewUrl = asset('public/' . $file->file_path);
-                                                    $extension = strtolower(
-                                                        pathinfo($file->file_path, PATHINFO_EXTENSION),
-                                                    );
-                                                    $isImage = in_array(
-                                                        $extension,
-                                                        ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-                                                        true,
-                                                    );
-                                                @endphp
-                                                <a class="attachment-box" href="{{ $fileUrl }}" target="_blank"
-                                                    rel="noopener">
-                                                    @if ($isImage)
-                                                        <img src="{{ $previewUrl }}" alt="Attachment preview">
-                                                    @else
-                                                        <div class="attachment-icon">PDF</div>
-                                                    @endif
-                                                    <span
-                                                        class="attachment-name">{{ $file->original_name ?? basename($file->file_path) }}</span>
-                                                </a>
+                                                @include('children.partials.required_file_box', ['file' => $file])
                                             @endforeach
                                         </div>
                                     </div>
@@ -805,6 +763,7 @@
             </form>
         </div>
     </div>
+    @include('children.partials.parent_access')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const input = document.querySelector('[data-photo-input]');

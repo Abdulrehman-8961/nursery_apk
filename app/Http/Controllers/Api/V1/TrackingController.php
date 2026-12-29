@@ -8,6 +8,7 @@ use App\Models\Child;
 use App\Models\ChildProgressReview;
 use App\Models\User;
 use App\Support\Api\ApiResponse;
+use App\Support\Api\PublicFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -197,7 +198,7 @@ class TrackingController extends ApiController
             'strengths' => $review->strengths,
             'development_needs' => $review->development_needs,
             'parent_comments' => $review->parent_comments,
-            'photo_url' => $review->photo_path ? asset($review->photo_path) : null,
+            'photo_url' => PublicFile::url($review->photo_path),
         ];
     }
 

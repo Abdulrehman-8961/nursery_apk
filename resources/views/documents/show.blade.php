@@ -43,7 +43,7 @@
         <strong>File:</strong>
         @if ($document->file_path)
             <div class="mt-2">
-                <a href="{{ asset('public/' . $document->file_path) }}" target="_blank" rel="noopener">
+                <a href="{{ \App\Support\Uploads::url($document->file_path) }}" target="_blank" rel="noopener">
                     {{ $document->original_name ?: 'Download file' }}
                 </a>
                 @if ($document->file_size)
@@ -53,8 +53,8 @@
             </div>
             @if ($isImage)
                 <div class="message-attachment-grid mt-3">
-                    <a class="message-attachment-link" href="{{ asset('public/' . $document->file_path) }}" data-lightbox="document-file">
-                        <img src="{{ asset('public/' . $document->file_path) }}" alt="Document file">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($document->file_path) }}" data-lightbox="document-file">
+                        <img src="{{ \App\Support\Uploads::url($document->file_path) }}" alt="Document file">
                     </a>
                 </div>
             @endif

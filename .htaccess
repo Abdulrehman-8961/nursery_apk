@@ -1,4 +1,3 @@
- 
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
@@ -10,9 +9,20 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Serve storage files when public is not the document root
-    RewriteCond %{REQUEST_URI} !/storage/app/public/ [NC]
-    RewriteRule ^storage/(.*)$ storage/app/public/$1 [L]
+    # --- Project files are not web pages (security S6) ---------------------------------
+    # While the whole project sits in the web root, only public/ (CSS, JS, icons) and the
+    # Laravel routes may be reached. Everything below answers 404, as if it did not exist.
+    # Source folders: code, settings, vendor packages, private uploads, docs and the app.
+    RewriteRule ^(app|bootstrap|config|database|lang|resources|routes|storage|tests|vendor|node_modules|docs|requirements|references|nursery_apk|deploy)(/|$) - [R=404,L,NC]
+    # Hidden files and folders (.env, .git, .htaccess ...), at any depth; .well-known stays
+    # open for SSL certificate checks.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule (^|/)\. - [R=404,L]
+    # Project files in the root: composer, artisan, test and build settings, notes.
+    RewriteRule ^(composer\.(json|lock)|artisan|server\.php|phpunit\.xml|package(-lock)?\.json|vite\.config\.js|webpack\.mix\.js|.*\.md)$ - [R=404,L,NC]
+    # Database dumps, logs, backups and archives, anywhere.
+    RewriteRule \.(sql|sqlite|log|bak|backup|old|orig|swp|dist|cache|zip|tar|gz|rar|7z)$ - [R=404,L,NC]
+    # ------------------------------------------------------------------------------------
 
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
@@ -23,4 +33,18 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+# Without mod_rewrite, still refuse the most sensitive files.
+<FilesMatch "^(\.env.*|composer\.(json|lock)|artisan|.*\.sql)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+# Let the NurseryFlow app's web version load photos and files from another address (CORS).
+<IfModule mod_headers.c>
+    <FilesMatch "\.(jpe?g|png|gif|webp|bmp|svg|heic|pdf)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
 </IfModule>

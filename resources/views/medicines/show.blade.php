@@ -37,8 +37,8 @@
             <strong>Attachments</strong>
             <div class="message-attachment-grid mt-2">
                 @foreach ($medicine->image_paths as $path)
-                    <a class="message-attachment-link" href="{{ asset('public/' . $path) }}" data-lightbox="medicine-attachments">
-                        <img src="{{ asset('public/' . $path) }}" alt="Medicine attachment">
+                    <a class="message-attachment-link" href="{{ \App\Support\Uploads::url($path) }}" data-lightbox="medicine-attachments">
+                        <img src="{{ \App\Support\Uploads::url($path) }}" alt="Medicine attachment">
                     </a>
                 @endforeach
             </div>

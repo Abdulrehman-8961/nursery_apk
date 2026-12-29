@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
 use App\Models\FireEvacuationMapVersion;
 use App\Models\FirePlan;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -191,14 +192,11 @@ class FireEvacuationMapController extends Controller
             return [null, null, null];
         }
 
-        $directory = 'uploads/fire-evacuation-maps/' . $nurseryId;
-        File::ensureDirectoryExists(public_path($directory));
-        $filename = Str::uuid() . '.' . strtolower($upload->getClientOriginalExtension());
         $originalName = $upload->getClientOriginalName();
-        $mime = $upload->getClientMimeType();
-        $upload->move(public_path($directory), $filename);
+        $mime = $upload->getMimeType() ?: $upload->getClientMimeType();
+        $path = Uploads::store($upload, 'fire-evacuation-maps/' . $nurseryId);
 
-        return [$directory . '/' . $filename, $originalName, $mime];
+        return [$path, $originalName, $mime];
     }
 
     private function importLegacyMap(int $nurseryId): void
@@ -207,7 +205,7 @@ class FireEvacuationMapController extends Controller
             return;
         }
         $plan = FirePlan::where('nursery_id', $nurseryId)->whereNotNull('map_path')->first();
-        if (!$plan || !is_file(public_path($plan->map_path))) {
+        if (!$plan || !Uploads::path($plan->map_path)) {
             return;
         }
 
@@ -218,7 +216,7 @@ class FireEvacuationMapController extends Controller
             'is_current' => true,
             'map_path' => $plan->map_path,
             'original_filename' => basename($plan->map_path),
-            'mime_type' => File::mimeType(public_path($plan->map_path)),
+            'mime_type' => File::mimeType(Uploads::path($plan->map_path)),
             'details' => array_fill_keys(array_keys(config('fire_safety.map_fields')), ''),
             'uploaded_at' => $plan->updated_at ?: now(),
         ]);
@@ -226,9 +224,10 @@ class FireEvacuationMapController extends Controller
 
     private function mapFilePath(FireEvacuationMapVersion $map): string
     {
-        abort_unless($map->map_path && is_file(public_path($map->map_path)), 404);
+        $path = Uploads::path($map->map_path);
+        abort_unless($path, 404);
 
-        return public_path($map->map_path);
+        return $path;
     }
 
     private function nursery()

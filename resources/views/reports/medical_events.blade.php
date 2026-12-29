@@ -8,7 +8,7 @@
         <div>
             <span class="hero-tag">Reports</span>
             <h1 class="display-6 fw-bold mb-2">Medical events</h1>
-            <p class="text-muted mb-0">Health, temperature, medicine, vaccines, and doctor visits.</p>
+            <p class="text-muted mb-0">Health, temperature, medicine, vaccines, and GP visits.</p>
         </div>
     </div>
 

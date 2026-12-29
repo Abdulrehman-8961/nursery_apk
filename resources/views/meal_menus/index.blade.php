@@ -31,13 +31,8 @@
 
 @section('content')
     @php
-        $mealLabels = [
-            'breakfast' => 'Breakfast',
-            'morning_snack' => 'Morning snack',
-            'lunch' => 'Lunch',
-            'afternoon_snack' => 'Afternoon snack',
-            'tea' => 'Tea',
-        ];
+        $layout = $grid['layout'];
+        $customLayout = !\App\Support\MenuLayout::isStandard($layout);
     @endphp
 
     <div class="container meal-menu-shell">
@@ -66,11 +61,42 @@
                     <h2 class="section-title">{{ $menu ? 'Edit weekly menu' : 'New weekly menu' }}</h2>
                     <p class="section-subtitle">Use one row for each day. Leave a meal blank when it is not served.</p>
                 </div>
-                <span class="badge bg-light text-dark border">Week starting {{ $weekStart->format('d M Y') }}</span>
+                <div class="meal-menu-actions d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-light text-dark border">Week starting {{ $weekStart->format('d/m/Y') }}</span>
+                    <a class="btn btn-outline-secondary btn-sm" href="#menu-templates"><i class="fa-regular fa-folder-open me-1"></i>Menu templates</a>
+                </div>
             </div>
+
+            @if ($templates->isNotEmpty())
+                <form method="POST" class="meal-menu-actions meal-menu-use-template mb-3" id="use-template-form"
+                    action="{{ route('meal-menus.templates.apply', $templates->first()) }}"
+                    data-confirm="{{ $menu ? 'This replaces the menu already saved for this week. Continue?' : '' }}">
+                    @csrf
+                    <input type="hidden" name="week_start" value="{{ $weekStart->format('Y-m-d') }}">
+                    <label class="form-label fw-semibold mb-1" for="use-template-select">Start this week from a template</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <select id="use-template-select" class="form-select" style="max-width: 360px;">
+                            @foreach ($templates as $template)
+                                <option value="{{ route('meal-menus.templates.apply', $template) }}">{{ $template->name }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-import me-1"></i>Use for this week</button>
+                    </div>
+                </form>
+            @endif
+
+            @if ($customLayout)
+                <div class="alert alert-info py-2 small meal-menu-actions">This week uses its own days and meal columns from a menu template.</div>
+            @endif
 
             <form method="POST" action="{{ route('meal-menus.save') }}">
                 @csrf
+                @foreach ($layout['days'] as $day)
+                    <input type="hidden" name="layout[days][]" value="{{ $day }}">
+                @endforeach
+                @foreach ($layout['meals'] as $meal)
+                    <input type="hidden" name="layout[meals][]" value="{{ $meal }}">
+                @endforeach
                 <div class="row g-3 mb-3">
                     <div class="col-md-8">
                         <label class="form-label" for="menu-title">Menu title</label>
@@ -92,18 +118,18 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Day</th>
-                                @foreach ($mealTypes as $mealType)
-                                    <th>{{ $mealLabels[$mealType] }}</th>
+                                @foreach ($layout['meals'] as $meal)
+                                    <th>{{ $meal }}</th>
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($days as $day)
+                            @foreach ($layout['days'] as $day)
                                 <tr>
                                     <th class="meal-menu-day">{{ $day }}</th>
-                                    @foreach ($mealTypes as $mealType)
+                                    @foreach ($layout['meals'] as $index => $meal)
                                         <td>
-                                            <textarea class="form-control" rows="3" name="meals[{{ $day }}][{{ $mealType }}]">{{ old("meals.$day.$mealType", data_get($menuDays->get($day), $mealType)) }}</textarea>
+                                            <textarea class="form-control" rows="3" name="meals[{{ $day }}][{{ $index }}]" aria-label="{{ $day }} {{ $meal }}">{{ old("meals.$day.$index", $grid['cells'][$day][$index] ?? '') }}</textarea>
                                         </td>
                                     @endforeach
                                 </tr>
@@ -149,8 +175,8 @@
                             @foreach ($menus as $savedMenu)
                                 <tr>
                                     <td class="fw-semibold">{{ $savedMenu->title }}</td>
-                                    <td>{{ optional($savedMenu->week_start)->format('d M Y') }}</td>
-                                    <td>{{ optional($savedMenu->updated_at)->format('d M Y') }}</td>
+                                    <td>{{ optional($savedMenu->week_start)->format('d/m/Y') }}</td>
+                                    <td>{{ optional($savedMenu->updated_at)->format('d/m/Y') }}</td>
                                     <td class="text-end">
                                         <div class="d-flex justify-content-end flex-wrap gap-2">
                                             <a class="btn btn-outline-primary btn-sm" href="{{ route('meal-menus.index', ['week_start' => optional($savedMenu->week_start)->toDateString()]) }}">Open</a>
@@ -168,5 +194,68 @@
                 </div>
             @endif
         </div>
+
+        <div class="section-card meal-menu-history mt-4" id="menu-templates">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="fa-regular fa-folder-open me-2"></i>Menu templates</h2>
+                    <p class="section-subtitle">Reusable menu charts. Choose your own days and meal columns, then use a template for any week.</p>
+                </div>
+                <a class="btn btn-primary btn-sm" href="{{ route('meal-menus.templates.create') }}"><i class="fa-solid fa-plus me-1"></i>New template</a>
+            </div>
+
+            @if ($templates->isEmpty())
+                <div class="placeholder-box">No menu templates yet. Create one to reuse the same menu chart every week.</div>
+            @else
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Template</th>
+                                <th>Days</th>
+                                <th>Meals</th>
+                                <th>Updated</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($templates as $template)
+                                @php $templateLayout = \App\Support\MenuLayout::clean($template->layout ?? []); @endphp
+                                <tr>
+                                    <td class="fw-semibold">{{ $template->name }}</td>
+                                    <td class="text-muted small">{{ count($templateLayout['days']) }} {{ \Illuminate\Support\Str::plural('day', count($templateLayout['days'])) }}</td>
+                                    <td class="text-muted small">{{ implode(', ', $templateLayout['meals']) }}</td>
+                                    <td>{{ optional($template->updated_at)->format('d/m/Y') }}</td>
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end flex-wrap gap-2">
+                                            <a class="btn btn-outline-primary btn-sm" href="{{ route('meal-menus.templates.edit', $template) }}">Edit</a>
+                                            <a class="btn btn-outline-secondary btn-sm" href="{{ route('meal-menus.templates.pdf', $template) }}">Print</a>
+                                            <form method="POST" action="{{ route('meal-menus.templates.destroy', $template) }}" onsubmit="return confirm('Remove this menu template? Weekly menus made from it are kept.')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="btn btn-outline-danger btn-sm" type="submit">Remove</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
     </div>
+
+    <script>
+        (function () {
+            const form = document.getElementById('use-template-form');
+            if (!form) return;
+            const select = document.getElementById('use-template-select');
+            select.addEventListener('change', () => { form.action = select.value; });
+            form.addEventListener('submit', (event) => {
+                form.action = select.value;
+                if (form.dataset.confirm && !confirm(form.dataset.confirm)) event.preventDefault();
+            });
+        })();
+    </script>
 @endsection

@@ -15,12 +15,18 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('nursery:charge')->daily();
+        $schedule->command('nursery:charge')->dailyAt((string) config('services.square.charge_time', '00:00'));
 
         // Daily attendance summary email (all nurseries).
         // Runs daily at 18:00 in app timezone (config('app.timezone')).
         $schedule->command('attendance:send-daily --email')
             ->dailyAt('18:00')
+            ->timezone(config('app.timezone'))
+            ->withoutOverlapping();
+
+        // Parent Fees: overdue invoice reminders to parents.
+        $schedule->command('invoices:send-reminders')
+            ->dailyAt('09:00')
             ->timezone(config('app.timezone'))
             ->withoutOverlapping();
     }

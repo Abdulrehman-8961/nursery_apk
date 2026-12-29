@@ -24,8 +24,8 @@ Route::prefix('v1')->group(base_path('routes/api_v1.php'));
 
 Route::prefix('mobile')->group(function () {
     Route::post('/login', [MobileController::class, 'login']);
-    Route::post('/register', [MobileController::class, 'register']);
-    Route::post('/forgot-password', [MobileController::class, 'forgotPassword']);
+    Route::post('/register', [MobileController::class, 'register'])->middleware(['bot.check:register', 'signup.limit']);
+    Route::post('/forgot-password', [MobileController::class, 'forgotPassword'])->middleware('bot.check:forgot');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [MobileController::class, 'logout']);

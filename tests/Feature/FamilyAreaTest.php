@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\ParentInvitationMail;
+use App\Models\Bottle;
+use App\Models\Child;
+use App\Models\Invoice;
+use App\Models\Message;
+use App\Models\ParentInvitation;
+use App\Models\Sign;
+use App\Models\User;
+use App\Services\FamilyArea;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Tests\Feature\Api\V1\Concerns\CreatesNursery;
+use Tests\TestCase;
+
+/** Section 8, parent login: invitations, the family area, privacy, messages and permissions. */
+class FamilyAreaTest extends TestCase
+{
+    use DatabaseTransactions;
+    use CreatesNursery;
+
+    private Child $sibling;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-11-19 14:00:00');
+        $this->createNursery();
+        $this->nursery->update(['timezone' => 'Europe/London']);
+        $this->child->update(['name' => 'Amara Khan', 'parent_name' => 'Pat Khan', 'parent_email' => 'pat@example.test']);
+        $this->sibling = Child::create([
+            'nursery_id' => $this->nursery->id, 'room_id' => $this->room->id, 'name' => 'Other Child',
+            'date_of_birth' => '2024-02-01', 'country_of_birth' => 'UK', 'first_language' => 'English',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function makeParent(): User
+    {
+        Mail::fake();
+        $this->actingAs($this->owner)->post(route('children.parents.invite', $this->child), ['email' => 'pat@example.test'])
+            ->assertSessionHasNoErrors();
+        $invitation = ParentInvitation::where('child_id', $this->child->id)->firstOrFail();
+        auth()->logout();
+
+        $this->post(route('family.invite.accept', $invitation->token), [
+            'name' => 'Pat Khan', 'password' => 'secret-pass-1', 'password_confirmation' => 'secret-pass-1',
+        ])->assertRedirect(route('family.home', ['child' => $this->child->id]));
+
+        return User::where('email', 'pat@example.test')->firstOrFail();
+    }
+
+    private function log(string $model, array $attributes, array $childIds): void
+    {
+        $record = $model::create($attributes + ['nursery_id' => $this->nursery->id, 'room_id' => $this->room->id, 'user_id' => $this->owner->id]);
+        $record->children()->attach($childIds);
+    }
+
+    public function test_invitation_creates_a_parent_account_linked_to_the_child(): void
+    {
+        $parent = $this->makeParent();
+
+        Mail::assertSent(ParentInvitationMail::class, fn ($mail) => $mail->hasTo('pat@example.test'));
+        $this->assertSame('parent', $parent->role);
+        $this->assertNotNull($parent->email_verified_at);
+        $this->assertTrue($parent->parentChildren->contains($this->child));
+        $this->assertAuthenticatedAs($parent);
+
+        // The link works once.
+        $token = ParentInvitation::where('child_id', $this->child->id)->value('token');
+        auth()->logout();
+        $this->post(route('family.invite.accept', $token), ['name' => 'X', 'password' => 'another-pass', 'password_confirmation' => 'another-pass'])
+            ->assertSessionHasErrors('invite');
+
+        // A staff email cannot be used for a parent.
+        $this->actingAs($this->owner)->post(route('children.parents.invite', $this->child), ['email' => $this->owner->email])
+            ->assertSessionHasErrors('parent_email');
+
+        // An existing parent is linked straight away to a second child.
+        $this->actingAs($this->owner)->post(route('children.parents.invite', $this->sibling), ['email' => 'PAT@example.test']);
+        $this->assertTrue($parent->fresh()->parentChildren->contains($this->sibling));
+    }
+
+    public function test_parent_sees_only_their_childs_day_without_staff_only_entries(): void
+    {
+        $parent = $this->makeParent();
+        $this->log(Sign::class, ['signed_at' => '2026-11-19 08:05:00', 'sign_type' => 'sign_in'], [$this->child->id]);
+        $this->log(Bottle::class, ['served_at' => '2026-11-19 10:00:00', 'type' => 'formula', 'quantity' => 6, 'unit' => 'oz', 'note' => 'Drank it all'], [$this->child->id, $this->sibling->id]);
+        $this->log(Message::class, ['body' => 'Lovely painting today', 'staff_only' => false, 'scheduled_for' => '2026-11-19 11:00:00'], [$this->child->id]);
+        $this->log(Message::class, ['body' => 'STAFF ONLY: check nappy rash', 'staff_only' => true], [$this->child->id]);
+        $this->log(Message::class, ['body' => 'Later message', 'staff_only' => false, 'scheduled_for' => '2026-11-19 18:00:00'], [$this->child->id]);
+        $this->log(Bottle::class, ['served_at' => '2026-11-19 09:00:00', 'type' => 'water', 'note' => 'Sibling only'], [$this->sibling->id]);
+
+        $html = $this->actingAs($parent)->get(route('family.home'))->assertOk()->getContent();
+        $this->assertStringContainsString('Amara Khan signed in', $html);
+        $this->assertStringContainsString('Drank it all', $html);
+        $this->assertStringContainsString('Lovely painting today', $html);
+        $this->assertStringNotContainsString('STAFF ONLY', $html);
+        $this->assertStringNotContainsString('Later message', $html);
+        $this->assertStringNotContainsString('Sibling only', $html);
+        $this->assertStringNotContainsString('Other Child', $html);
+
+        // Another family's child is not reachable.
+        $this->actingAs($parent)->get(route('family.home', ['child' => $this->sibling->id]))->assertNotFound();
+    }
+
+    public function test_parents_cannot_open_staff_pages(): void
+    {
+        $parent = $this->makeParent();
+
+        $this->actingAs($parent)->get(route('home'))->assertRedirect(route('family.home'));
+        $this->actingAs($parent)->get(route('children.index'))->assertRedirect(route('family.home'));
+        $this->actingAs($parent)->get(route('parent-fees.index'))->assertRedirect(route('family.home'));
+        $this->actingAs($parent)->post(route('children.parents.invite', $this->child), ['email' => 'x@example.test'])->assertForbidden();
+
+        // And staff go back to their dashboard from the family area.
+        $this->actingAs($this->owner)->get(route('family.home'))->assertRedirect(route('home'));
+    }
+
+    public function test_messages_go_both_ways_with_unread_counts(): void
+    {
+        $parent = $this->makeParent();
+
+        $this->actingAs($parent)->post(route('family.messages.store'), ['child_id' => $this->child->id, 'body' => 'Grandma collects at 4pm'])
+            ->assertRedirect(route('family.messages', ['child' => $this->child->id]));
+
+        $this->actingAs($this->owner)->get(route('children.index'))->assertOk()->assertSee('Parent messages')->assertSee('badge bg-danger', false);
+        $this->actingAs($this->owner)->get(route('parent-messages.index'))->assertOk()->assertSee('Amara Khan')->assertSee('Grandma collects at 4pm');
+        $this->actingAs($this->owner)->get(route('parent-messages.show', $this->child))->assertOk()->assertSee('Grandma collects at 4pm');
+        $this->assertSame(0, FamilyArea::unreadForNursery($this->nursery));
+
+        $this->actingAs($this->owner)->post(route('parent-messages.reply', $this->child), ['body' => 'Thanks, noted!']);
+        $this->assertSame(1, FamilyArea::unreadForParent($parent));
+        $this->actingAs($parent)->get(route('family.messages'))->assertSee('Thanks, noted!');
+        $this->assertSame(0, FamilyArea::unreadForParent($parent));
+
+        // A parent cannot write about another family's child.
+        $this->actingAs($parent)->post(route('family.messages.store'), ['child_id' => $this->sibling->id, 'body' => 'x'])->assertNotFound();
+    }
+
+    public function test_permissions_invoices_and_removing_access(): void
+    {
+        $parent = $this->makeParent();
+
+        $this->actingAs($parent)->put(route('family.permissions.update'), [
+            'child_id' => $this->child->id, 'permissions' => ['sunscreen' => '1', 'face_paint' => '0'],
+        ])->assertSessionHasErrors('confirm');
+        $this->actingAs($parent)->put(route('family.permissions.update'), [
+            'child_id' => $this->child->id, 'permissions' => ['sunscreen' => '1', 'face_paint' => '0'], 'confirm' => '1',
+        ])->assertSessionHasNoErrors();
+        $consent = $this->child->fresh()->consent_permissions;
+        $this->assertTrue($consent['sunscreen']);
+        $this->assertFalse($consent['face_paint']);
+        $this->assertSame('Pat Khan', $consent['signed_by']);
+
+        $draft = Invoice::create(['nursery_id' => $this->nursery->id, 'child_id' => $this->child->id, 'number' => 'INV-0001', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'issue_date' => '2026-11-19', 'due_date' => '2026-12-01', 'status' => 'draft', 'total' => 1000]);
+        $sent = Invoice::create(['nursery_id' => $this->nursery->id, 'child_id' => $this->child->id, 'number' => 'INV-0002', 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'issue_date' => '2026-11-01', 'due_date' => '2026-11-15', 'status' => 'sent', 'total' => 2500]);
+        $this->actingAs($parent)->get(route('family.invoices'))->assertOk()->assertSee('INV-0002')->assertDontSee('INV-0001')->assertSee($sent->publicUrl());
+
+        $this->actingAs($this->owner)->delete(route('children.parents.remove', [$this->child, $parent->id]))->assertSessionHas('status');
+        $this->actingAs($parent->fresh())->get(route('family.home'))->assertOk()->assertSee('No children are linked');
+    }
+}

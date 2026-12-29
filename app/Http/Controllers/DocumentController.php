@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Document;
 use App\Models\Room;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class DocumentController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -243,8 +247,8 @@ class DocumentController extends Controller
             abort(404);
         }
 
-        $fullPath = public_path($document->file_path);
-        if (!is_file($fullPath)) {
+        $fullPath = Uploads::path($document->file_path);
+        if (!$fullPath) {
             abort(404);
         }
 
@@ -258,14 +262,7 @@ class DocumentController extends Controller
         $mimeType = $file->getClientMimeType();
         $fileSize = $file->getSize();
 
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $extension = $file->getClientOriginalExtension() ?: 'bin';
-        $filename = uniqid('doc_', true) . '.' . $extension;
-        $file->move($destination, $filename);
-        $path = 'uploads/' . $folder . '/' . $filename;
+        $path = Uploads::store($file, $folder);
 
         return [
             'path' => $path,
@@ -273,14 +270,6 @@ class DocumentController extends Controller
             'mime_type' => $mimeType,
             'file_size' => $fileSize,
         ];
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
     }
 
     private function resolveNursery($user)

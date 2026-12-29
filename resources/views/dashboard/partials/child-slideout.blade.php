@@ -22,8 +22,8 @@
             <div class="nf-child-panel-profile">
                 <div class="nf-child-panel-photo" data-child-panel-photo aria-hidden="true">C</div>
                 <div class="nf-child-panel-identity">
-                    <span class="nf-child-panel-room" data-child-panel-room>Child</span>
-                    <h2 id="childPanelTitle" data-child-panel-name>Select a child</h2>
+                    <span class="nf-child-panel-room" data-child-panel-room>{{ __('Child') }}</span>
+                    <h2 id="childPanelTitle" data-child-panel-name>{{ __('Select a child') }}</h2>
                     <span class="nf-child-panel-meta" data-child-panel-meta></span>
                 </div>
             </div>
@@ -35,11 +35,11 @@
 
         <div class="nf-child-panel-tabs" role="tablist" aria-label="Child record views">
             <button type="button" class="nf-child-panel-tab is-active" role="tab" aria-selected="true"
-                aria-controls="childPanelActions" data-child-panel-tab="actions">Actions</button>
+                aria-controls="childPanelActions" data-child-panel-tab="actions">{{ __('Actions') }}</button>
             <button type="button" class="nf-child-panel-tab" role="tab" aria-selected="false"
-                aria-controls="childPanelToday" data-child-panel-tab="today">Today</button>
+                aria-controls="childPanelToday" data-child-panel-tab="today">{{ __('Today') }}</button>
             <button type="button" class="nf-child-panel-tab" role="tab" aria-selected="false"
-                aria-controls="childPanelDetails" data-child-panel-tab="details">Details</button>
+                aria-controls="childPanelDetails" data-child-panel-tab="details">{{ __('Details') }}</button>
         </div>
 
         <div class="nf-child-panel-content">
@@ -47,8 +47,8 @@
                 data-child-panel-tab-panel="actions">
                 <div class="nf-child-panel-section-heading">
                     <div>
-                        <h3>Record for <span data-child-panel-heading-name>this child</span></h3>
-                        <p>Choose an action to add today's record.</p>
+                        <h3>{{ __('Record for') }} <span data-child-panel-heading-name>{{ __('this child') }}</span></h3>
+                        <p>{{ __('Choose an action to add today\'s record.') }}</p>
                     </div>
                 </div>
                 <div class="nf-child-panel-actions" data-child-panel-actions>
@@ -63,7 +63,7 @@
                     @endforeach
                     <button type="button" class="nf-child-panel-action is-neutral" data-child-panel-action="more">
                         <span class="nf-child-panel-action-icon"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></span>
-                        <span>More</span>
+                        <span>{{ __('More') }}</span>
                     </button>
                 </div>
             </section>
@@ -72,8 +72,8 @@
                 data-child-panel-tab-panel="today" hidden>
                 <div class="nf-child-panel-section-heading">
                     <div>
-                        <h3>Today's records</h3>
-                        <p>Latest updates for the selected child.</p>
+                        <h3>{{ __('Today\'s records') }}</h3>
+                        <p>{{ __('Latest updates for the selected child.') }}</p>
                     </div>
                 </div>
                 <div class="nf-child-panel-today-list" data-child-panel-today-list></div>
@@ -83,16 +83,16 @@
                 data-child-panel-tab-panel="details" hidden>
                 <div class="nf-child-panel-section-heading">
                     <div>
-                        <h3>Child details</h3>
-                        <p>Basic information for the selected child.</p>
+                        <h3>{{ __('Child details') }}</h3>
+                        <p>{{ __('Basic information for the selected child.') }}</p>
                     </div>
                 </div>
                 <dl class="nf-child-panel-details">
-                    <div><dt>Name</dt><dd data-child-panel-detail="name">—</dd></div>
-                    <div><dt>Age</dt><dd data-child-panel-detail="age">—</dd></div>
-                    <div><dt>Room</dt><dd data-child-panel-detail="room">—</dd></div>
-                    <div><dt>Attendance</dt><dd data-child-panel-detail="status">—</dd></div>
-                    <div><dt>Last update</dt><dd data-child-panel-detail="last-update">—</dd></div>
+                    <div><dt>{{ __('Name') }}</dt><dd data-child-panel-detail="name">—</dd></div>
+                    <div><dt>{{ __('Age') }}</dt><dd data-child-panel-detail="age">—</dd></div>
+                    <div><dt>{{ __('Room') }}</dt><dd data-child-panel-detail="room">—</dd></div>
+                    <div><dt>{{ __('Attendance') }}</dt><dd data-child-panel-detail="status">—</dd></div>
+                    <div><dt>{{ __('Last update') }}</dt><dd data-child-panel-detail="last-update">—</dd></div>
                 </dl>
             </section>
         </div>

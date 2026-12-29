@@ -25,6 +25,7 @@
     <label class="form-label">Mother's mobile number</label>
     <input type="text" name="parent_guardian_details[mother_mobile]" class="form-control"
         value="{{ data_get($guardianDetails, 'mother_mobile') }}">
+    @include('children.partials.text_message_toggle', ['name' => 'parent_guardian_details[mother_receives_text_messages]', 'id' => 'motherReceivesTexts', 'checked' => (string) data_get($guardianDetails, 'mother_receives_text_messages', '1') !== '0'])
 </div>
 <div class="col-md-6">
     <label class="form-label">Father's name</label>
@@ -40,6 +41,7 @@
     <label class="form-label">Father's mobile number</label>
     <input type="text" name="parent_guardian_details[father_mobile]" class="form-control"
         value="{{ data_get($guardianDetails, 'father_mobile') }}">
+    @include('children.partials.text_message_toggle', ['name' => 'parent_guardian_details[father_receives_text_messages]', 'id' => 'fatherReceivesTexts', 'checked' => (string) data_get($guardianDetails, 'father_receives_text_messages', '1') !== '0'])
 </div>
 <div class="col-md-6">
     <label class="form-label">Guardian name</label>
@@ -50,6 +52,7 @@
     <label class="form-label">Guardian mobile number</label>
     <input type="text" name="parent_guardian_details[guardian_mobile]" class="form-control"
         value="{{ data_get($guardianDetails, 'guardian_mobile') }}">
+    @include('children.partials.text_message_toggle', ['name' => 'parent_guardian_details[guardian_receives_text_messages]', 'id' => 'guardianReceivesTexts', 'checked' => (string) data_get($guardianDetails, 'guardian_receives_text_messages', '1') !== '0'])
 </div>
 <div class="col-md-6">
     <label class="form-label">Emergency contact name</label>
@@ -78,11 +81,5 @@
     @error('emergency_contact_phone')
         <span class="invalid-feedback">{{ $message }}</span>
     @enderror
-    <input type="hidden" name="emergency_contact_receives_text_messages" value="0">
-    <div class="form-check mt-2">
-        <input class="form-check-input" type="checkbox" id="emergencyContactReceivesTextMessages"
-            name="emergency_contact_receives_text_messages" value="1"
-            @checked(old('emergency_contact_receives_text_messages', $child->emergency_contact_receives_text_messages ?? true))>
-        <label class="form-check-label" for="emergencyContactReceivesTextMessages">This contact receives text messages</label>
-    </div>
+    @include('children.partials.text_message_toggle', ['name' => 'emergency_contact_receives_text_messages', 'id' => 'emergencyContactReceivesTextMessages', 'checked' => old('emergency_contact_receives_text_messages', $child->emergency_contact_receives_text_messages ?? true)])
 </div>

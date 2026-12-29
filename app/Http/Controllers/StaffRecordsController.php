@@ -118,21 +118,21 @@ class StaffRecordsController extends Controller
         abort_if(!$nursery, 404);
 
         $rooms = Room::query()->where('nursery_id', $nursery->id)->visible()->orderBy('name')->get();
-        $room = $rooms->firstWhere('id', (int) $request->integer('room_id'));
-        abort_unless($room, 422, 'Choose a visible room to print the chart.');
+        // No room_id prints every room; a room_id prints just that room (e.g. Green Room).
+        $selectedRoomId = (int) ($request->integer('room_id') ?: 0);
+        $room = $selectedRoomId ? $rooms->firstWhere('id', $selectedRoomId) : null;
+        abort_if($selectedRoomId && !$room, 422, 'Choose a visible room to print the chart.');
 
         $staff = User::query()
             ->where('nursery_id', $nursery->id)
             ->where('role', 'staff')
-            ->whereHas('rooms', fn ($query) => $query->where('rooms.id', $room->id))
             ->with('rooms:id,name')
             ->orderBy('name')
             ->get();
-        $children = Child::query()->where('nursery_id', $nursery->id)->where('room_id', $room->id)->orderBy('name')->get();
+        $groups = $this->keyChildrenRows($staff, $rooms, $selectedRoomId, $nursery->id)->groupBy('status');
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.staff_key_children', compact('nursery', 'room', 'staff', 'children'))
-            ->setPaper('a4', 'landscape')
-            ->download('key-children-' . \Illuminate\Support\Str::slug($room->name) . '.pdf');
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.staff_key_children', compact('nursery', 'room', 'groups'))
+            ->download('key-children-' . \Illuminate\Support\Str::slug($room->name ?? 'all rooms') . '.pdf');
     }
 
     public function attendanceHistory(Request $request, User $staff)
@@ -276,12 +276,17 @@ class StaffRecordsController extends Controller
             ->groupBy('room_id');
 
         $meta = $this->sectionMeta($section, $canManageStaff);
-        $rows = $staff->map(fn (User $member) => $this->sectionRow($member, $section, $childrenByRoom, $canManageStaff));
+        $rows = $section === 'key-children'
+            ? $this->keyChildrenRows($staff, $rooms, $selectedRoomId, $nursery->id)
+            : $staff->map(fn (User $member) => $this->sectionRow($member, $section, $childrenByRoom, $canManageStaff));
 
+        // Key children has one row per room a staff member works in, so each member counts once.
+        $members = $rows->groupBy(fn (array $row) => $row['member']->id);
+        $ready = $members->filter(fn ($memberRows) => $memberRows->contains('needs_review', false))->count();
         $stats = [
-            'total' => $rows->count(),
-            'ready' => $rows->where('needs_review', false)->count(),
-            'review' => $rows->where('needs_review', true)->count(),
+            'total' => $members->count(),
+            'ready' => $ready,
+            'review' => $members->count() - $ready,
         ];
 
         return view('staff.record_section', compact('nursery', 'staff', 'section', 'meta', 'rows', 'stats', 'canManageStaff', 'rooms', 'selectedRoomId'));
@@ -330,7 +335,7 @@ class StaffRecordsController extends Controller
             ],
             'key-children' => [
                 'title' => 'Key Children',
-                'subtitle' => 'Room-linked child access for each staff member.',
+                'subtitle' => 'Staff in order of rooms with the children in each room. View and print only.',
                 'primary_action' => ['label' => 'List of children', 'route' => route('children.index')],
             ],
             default => abort(404),
@@ -344,7 +349,6 @@ class StaffRecordsController extends Controller
             'training-certificates' => $this->trainingRow($member, $canManageStaff),
             'references' => $this->referencesRow($member, $canManageStaff),
             'contracts' => $this->contractsRow($member, $canManageStaff),
-            'key-children' => $this->keyChildrenRow($member, $childrenByRoom, $canManageStaff),
             default => abort(404),
         };
     }
@@ -361,7 +365,7 @@ class StaffRecordsController extends Controller
             'badge_class' => !$expiry ? 'bg-secondary' : ($needsReview ? 'bg-warning text-dark' : 'bg-success'),
             'needs_review' => $needsReview,
             'details' => [
-                'DBS expiry: ' . (optional($expiry)->format('d M Y') ?: 'Missing'),
+                'DBS expiry: ' . (optional($expiry)->format('d/m/Y') ?: 'Missing'),
                 'Uploaded DBS files: ' . $documentCount,
                 'Rooms: ' . ($member->rooms->pluck('name')->join(', ') ?: 'No rooms'),
                 'Email: ' . $member->email,
@@ -382,7 +386,7 @@ class StaffRecordsController extends Controller
             'badge_class' => !$expiry ? 'bg-secondary' : ($needsReview ? 'bg-warning text-dark' : 'bg-success'),
             'needs_review' => $needsReview,
             'details' => [
-                'Training expiry: ' . (optional($expiry)->format('d M Y') ?: 'Missing'),
+                'Training expiry: ' . (optional($expiry)->format('d/m/Y') ?: 'Missing'),
                 'Uploaded certificates: ' . $documentCount,
                 'Rooms: ' . ($member->rooms->pluck('name')->join(', ') ?: 'No rooms'),
                 'Email: ' . $member->email,
@@ -421,35 +425,56 @@ class StaffRecordsController extends Controller
             'needs_review' => $contractCount === 0,
             'details' => [
                 'Uploaded contracts: ' . $contractCount,
-                'DBS expiry: ' . (optional($member->dbs_expiry_date)->format('d M Y') ?: 'Missing'),
-                'Training expiry: ' . (optional($member->training_certificate_expiry_date)->format('d M Y') ?: 'Missing'),
+                'DBS expiry: ' . (optional($member->dbs_expiry_date)->format('d/m/Y') ?: 'Missing'),
+                'Training expiry: ' . (optional($member->training_certificate_expiry_date)->format('d/m/Y') ?: 'Missing'),
             ],
             'actions' => $this->staffActions($member, $canManageStaff),
         ];
     }
 
-    private function keyChildrenRow(User $member, $childrenByRoom, bool $canManageStaff): array
+    /**
+     * The key children chart: staff in order of rooms, one row per room a member works in.
+     * Status is the room and details are that room's children, one per row. The chart is for
+     * viewing and printing only, so rows carry no links.
+     */
+    private function keyChildrenRows($staff, $rooms, int $selectedRoomId, int $nurseryId)
     {
-        $roomIds = $member->rooms->pluck('id');
-        $children = $roomIds
-            ->flatMap(fn ($roomId) => $childrenByRoom->get($roomId, collect()))
-            ->unique('id')
-            ->values();
+        $chartRooms = $selectedRoomId ? $rooms->where('id', $selectedRoomId) : $rooms;
+        $childrenByRoom = Child::query()
+            ->where('nursery_id', $nurseryId)
+            ->whereIn('room_id', $chartRooms->pluck('id'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'room_id'])
+            ->groupBy('room_id');
 
+        $rows = collect();
+        foreach ($chartRooms as $room) {
+            $children = $childrenByRoom->get($room->id, collect())->pluck('name')->all();
+            foreach ($staff->filter(fn (User $member) => $member->rooms->contains('id', $room->id)) as $member) {
+                $rows->push($this->keyChildrenRow($member, $room->name, $children));
+            }
+        }
+
+        // Staff without a visible room come last on the all-rooms chart.
+        if (!$selectedRoomId) {
+            $visibleIds = $rooms->pluck('id');
+            foreach ($staff->filter(fn (User $member) => $member->rooms->pluck('id')->intersect($visibleIds)->isEmpty()) as $member) {
+                $rows->push($this->keyChildrenRow($member, null, []));
+            }
+        }
+
+        return $rows;
+    }
+
+    private function keyChildrenRow(User $member, ?string $roomName, array $children): array
+    {
         return [
             'member' => $member,
-            'status' => $children->isNotEmpty() ? 'Linked by room' : 'No children',
-            'badge_class' => $children->isNotEmpty() ? 'bg-success' : 'bg-secondary',
-            'needs_review' => $children->isEmpty(),
-            'details' => [
-                'Rooms: ' . ($member->rooms->pluck('name')->join(', ') ?: 'No rooms'),
-                'Linked children: ' . $children->count(),
-                'Names: ' . ($children->pluck('name')->take(5)->join(', ') ?: 'None'),
-            ],
-            'actions' => array_merge(
-                $this->staffActions($member, $canManageStaff),
-                [['label' => 'List of children', 'url' => route('children.index')]]
-            ),
+            'status' => $roomName ?? 'No room',
+            'badge_class' => $roomName ? 'bg-primary' : 'bg-secondary',
+            'needs_review' => $children === [],
+            'details' => $children,
+            'actions' => [],
         ];
     }
 

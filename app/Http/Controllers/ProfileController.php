@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
+    use HandlesUploads;
+
     public function edit(Request $request)
     {
         return view('profile.edit', [
@@ -47,20 +51,6 @@ class ProfileController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('avatar_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 }

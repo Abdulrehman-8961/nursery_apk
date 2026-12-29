@@ -38,7 +38,7 @@ class PhotoPdfFeatureTest extends TestCase
 
             $this->assertNotNull($draft);
             $this->assertSame('Ayla', $draft->name);
-            $this->assertTrue(is_file(public_path($draft->image_path)));
+            $this->assertTrue(is_file((string) \App\Support\Uploads::path($draft->image_path)));
 
             $cleanupPaths[] = $draft->image_path;
         } finally {
@@ -93,8 +93,8 @@ class PhotoPdfFeatureTest extends TestCase
 
             $this->assertNotNull($history);
             $this->assertSame(2, $history->item_count);
-            $this->assertTrue(is_file(public_path($history->pdf_path)));
-            $this->assertGreaterThanOrEqual(2, $this->countEmbeddedImages(public_path($history->pdf_path)));
+            $this->assertTrue(is_file((string) \App\Support\Uploads::path($history->pdf_path)));
+            $this->assertGreaterThanOrEqual(2, $this->countEmbeddedImages(\App\Support\Uploads::path($history->pdf_path)));
 
             $this->assertSame(0, PhotoPdfDraft::query()
                 ->where('nursery_id', $nursery->id)
@@ -136,7 +136,7 @@ class PhotoPdfFeatureTest extends TestCase
 
             $this->assertNotNull($history);
             $this->assertSame(6, $history->item_count);
-            $this->assertSame(6, $this->countEmbeddedImages(public_path($history->pdf_path)));
+            $this->assertSame(6, $this->countEmbeddedImages(\App\Support\Uploads::path($history->pdf_path)));
 
             $this->assertSame(0, PhotoPdfDraft::query()
                 ->where('nursery_id', $nursery->id)
@@ -306,8 +306,8 @@ class PhotoPdfFeatureTest extends TestCase
     private function cleanupPaths(array $paths): void
     {
         foreach (array_unique(array_filter($paths)) as $path) {
-            $fullPath = public_path($path);
-            if (is_file($fullPath)) {
+            $fullPath = \App\Support\Uploads::path($path);
+            if ($fullPath) {
                 @unlink($fullPath);
             }
         }

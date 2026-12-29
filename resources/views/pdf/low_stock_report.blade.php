@@ -20,7 +20,7 @@
             'nursery' => $nursery,
             'mode' => 'pdf',
             'title' => 'Low Stock Report',
-            'meta' => 'List #' . $list->id . ' | ' . ucfirst($list->status) . ($list->sent_at ? ' | Sent ' . $list->sent_at->format('d M Y g:i A') : ''),
+            'meta' => 'List #' . $list->id . ' | ' . ucfirst($list->status) . ($list->sent_at ? ' | Sent ' . $list->sent_at->format('d/m/Y g:i A') : ''),
         ])
 
         <div class="meta">

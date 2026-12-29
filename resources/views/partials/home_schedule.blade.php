@@ -14,7 +14,7 @@
         $dotClass = ['is-green', 'is-orange', 'is-blue', 'is-purple'][($loop->index ?? 0) % 4];
     @endphp
     <div class="nf-schedule-row">
-        <div class="nf-schedule-time">Plan</div>
+        <div class="nf-schedule-time">{{ __('Plan') }}</div>
         <span class="nf-schedule-dot {{ $dotClass }}" aria-hidden="true"></span>
         <div class="nf-schedule-content">
             <div class="nf-schedule-title">{{ $categoryTitle }}</div>
@@ -34,8 +34,8 @@
     <div class="nf-schedule-empty">
         <span class="nf-schedule-dot is-green" aria-hidden="true"></span>
         <div>
-            <div class="nf-schedule-title">No plan entries</div>
-            <div class="nf-schedule-meta">No weekly plan entries have been added for this date.</div>
+            <div class="nf-schedule-title">{{ __('No plan entries') }}</div>
+            <div class="nf-schedule-meta">{{ __('No weekly plan entries have been added for this date.') }}</div>
         </div>
     </div>
 @endforelse

@@ -38,6 +38,8 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -50,7 +52,23 @@ class User extends Authenticatable implements MustVerifyEmail
         'dbs_expiry_date' => 'date',
         'training_certificate_expiry_date' => 'date',
         'staff_profile_details' => 'array',
+        // Section 8: two-step login. Secret and backup codes are encrypted with APP_KEY.
+        'two_factor_secret' => 'encrypted',
+        'two_factor_recovery_codes' => 'encrypted:array',
+        'two_factor_confirmed_at' => 'datetime',
     ];
+
+    /** Section 8: two-step login is on once the first authenticator code has been confirmed. */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return !empty($this->two_factor_secret) && $this->two_factor_confirmed_at !== null;
+    }
+
+    /** Section 7: names are capitalised when saved ("sara khan" -> "Sara Khan"). */
+    public function setNameAttribute($value): void
+    {
+        $this->attributes['name'] = \App\Support\PersonName::tidy($value);
+    }
 
     public function nursery()
     {
@@ -70,6 +88,17 @@ class User extends Authenticatable implements MustVerifyEmail
     public function rooms()
     {
         return $this->belongsToMany(Room::class)->withTimestamps();
+    }
+
+    /** For parent accounts: the children they can see in the family area. */
+    public function parentChildren()
+    {
+        return $this->belongsToMany(Child::class, 'child_parent')->withTimestamps();
+    }
+
+    public function isParent(): bool
+    {
+        return ($this->role ?? null) === 'parent';
     }
 
     public function staffDocuments()

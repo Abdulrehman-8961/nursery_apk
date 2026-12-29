@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Message;
 use App\Models\Bottle;
@@ -55,6 +56,8 @@ use Carbon\Carbon;
 
 class HomeController extends Controller
 {
+    use HandlesUploads;
+
     /**
      * Create a new controller instance.
      *
@@ -180,6 +183,13 @@ class HomeController extends Controller
             ->where('completed', false)
             ->values();
 
+        // Section 5: children marked absent today, with their reason.
+        $childAbsences = \App\Models\ChildAbsence::query()
+            ->where('nursery_id', $nursery->id)
+            ->whereDate('absence_date', $selectedDate ?: now($nursery->timezone ?: config('app.timezone'))->toDateString())
+            ->get()
+            ->keyBy('child_id');
+
         // Pass children for sign modals separately or combine in view
         return view('home', compact(
             'nursery',
@@ -199,7 +209,8 @@ class HomeController extends Controller
             'dashboardScheduleSlots',
             'calendarSummaryItems',
             'dashboardCalendarMonth',
-            'dashboardCalendarItems'
+            'dashboardCalendarItems',
+            'childAbsences'
         ))->with('children', $childrenForActivityModals);  // Keep 'children' for activity modals
     }
 
@@ -268,7 +279,7 @@ class HomeController extends Controller
                 'top_metrics' => $dashboardTopMetrics,
                 'quick_actions_html' => view('partials.home_quick_actions', ['enabledActions' => $enabledActions])->render(),
                 'schedule_html' => view('partials.home_schedule', compact('dashboardScheduleSlots'))->render(),
-                'schedule_date_label' => Carbon::parse($selectedDate)->format('d M Y'),
+                'schedule_date_label' => Carbon::parse($selectedDate)->format('d/m/Y'),
                 'enabled_actions' => $enabledActions,
             ]);
         }
@@ -455,7 +466,7 @@ class HomeController extends Controller
                     'gender' => $child->gender,
                     'room_id' => $child->room_id,
                     'photo_url' => $child->photo_path
-                        ? asset('public/' . ltrim($child->photo_path, '/')) . '?v=' . optional($child->updated_at)->timestamp
+                        ? \App\Support\Uploads::url($child->photo_path)
                         : null,
                     'is_in' => $isSignedIn,
                     'is_signed_in' => $isSignedIn,
@@ -605,12 +616,9 @@ class HomeController extends Controller
         $allowedRoomIds = $roomsQuery->pluck('id')->all();
 
         foreach (($validated['rooms'] ?? []) as $roomId => $payload) {
-            if ($roomId === 'all') {
-                // Reserved if we add "all rooms" settings later.
-                continue;
-            }
-            $roomIdInt = (int) $roomId;
-            if (!in_array($roomIdInt, $allowedRoomIds, true)) {
+            // "all" is the dashboard with no room selected (room_id null).
+            $roomIdInt = (string) $roomId === 'all' ? null : (int) $roomId;
+            if ($roomIdInt !== null && !in_array($roomIdInt, $allowedRoomIds, true)) {
                 continue;
             }
             $enabled = array_values(array_intersect($payload['enabled'] ?? [], $availableKeys));
@@ -631,7 +639,7 @@ class HomeController extends Controller
             return response()->json(['message' => 'Saved.']);
         }
 
-        return redirect()->route('home.customize')->with('status', 'Customize Home saved.');
+        return redirect()->route('home.customize')->with('status', 'Home layout saved.');
     }
 
     public function copyCustomize(Request $request)
@@ -646,7 +654,12 @@ class HomeController extends Controller
         $availableKeys = array_keys($this->availableHomeActions());
 
         $validated = $request->validate([
-            'source_room_id' => ['required', 'integer', 'exists:rooms,id'],
+            // A room id, or "all" for the dashboard with no room selected.
+            'source_room_id' => ['required', function ($attribute, $value, $fail) {
+                if ((string) $value !== 'all' && !ctype_digit((string) $value)) {
+                    $fail('The source room is invalid.');
+                }
+            }],
             'enabled' => ['nullable', 'array'],
             'enabled.*' => ['string'],
         ]);
@@ -657,8 +670,8 @@ class HomeController extends Controller
         }
         $allowedRoomIds = $roomsQuery->pluck('id')->all();
 
-        $sourceRoomId = (int) $validated['source_room_id'];
-        if (!in_array($sourceRoomId, $allowedRoomIds, true)) {
+        $sourceRoomId = (string) $validated['source_room_id'] === 'all' ? null : (int) $validated['source_room_id'];
+        if ($sourceRoomId !== null && !in_array($sourceRoomId, $allowedRoomIds, true)) {
             abort(403);
         }
 
@@ -673,8 +686,9 @@ class HomeController extends Controller
         }
         $enabled = array_values(array_intersect($enabled, $availableKeys));
 
-        foreach ($allowedRoomIds as $roomId) {
-            $roomIdInt = (int) $roomId;
+        // Copy to every other room and to the "All rooms" setting.
+        $targetRoomIds = array_merge([null], array_map('intval', $allowedRoomIds));
+        foreach ($targetRoomIds as $roomIdInt) {
             if ($roomIdInt === $sourceRoomId) {
                 continue;
             }
@@ -1103,7 +1117,7 @@ class HomeController extends Controller
                 return $bId <=> $aId;
             });
 
-        if (is_array($enabledActions) && !empty($enabledActions)) {
+        if (is_array($enabledActions)) {
             $items = $items->filter(function ($item) use ($enabledActions) {
                 // Attendance is a core dashboard record: keep sign-in/out entries
                 // in Recent Activity even when the optional quick-action tile is hidden.
@@ -1314,7 +1328,7 @@ class HomeController extends Controller
             ['key' => 'sign', 'label' => 'Sign In/Out', 'icon' => 'home_v2.svg', 'alt' => 'Sign in/out'],
             ['key' => 'message', 'label' => 'Message', 'icon' => 'msg_v2.svg', 'alt' => 'Message'],
             ['key' => 'bottle', 'label' => 'Bottle', 'icon' => 'bib_v2.svg', 'alt' => 'Bottle'],
-            ['key' => 'diaper', 'label' => 'Diaper', 'icon' => 'diapers_v2.svg', 'alt' => 'Diaper'],
+            ['key' => 'diaper', 'label' => 'Nappy', 'icon' => 'diapers_v2.svg', 'alt' => 'Nappy'],
             ['key' => 'sleep', 'label' => 'Sleep', 'icon' => 'sleep_v2.svg', 'alt' => 'Sleep'],
             ['key' => 'activity', 'label' => 'Activity', 'icon' => 'toys_v2.svg', 'alt' => 'Activity'],
             ['key' => 'photo', 'label' => 'Upload Photo', 'icon' => 'camera_v2.svg', 'alt' => 'Photo'],
@@ -1328,7 +1342,7 @@ class HomeController extends Controller
             ['key' => 'document', 'label' => 'Document', 'icon' => 'doc_v2.svg', 'alt' => 'Document'],
             ['key' => 'incident_report', 'label' => 'Incident Report', 'icon' => 'incident_v2.svg', 'alt' => 'Incident Report'],
             ['key' => 'need', 'label' => 'Need', 'icon' => 'need_v2.svg', 'alt' => 'Need'],
-            ['key' => 'behavior', 'label' => 'Behavior', 'icon' => 'behavior_v2.svg', 'alt' => 'Behavior'],
+            ['key' => 'behavior', 'label' => 'Behaviour', 'icon' => 'behavior_v2.svg', 'alt' => 'Behaviour'],
             ['key' => 'observation', 'label' => 'Observation', 'icon' => 'observation_v2.svg', 'alt' => 'Observation'],
             ['key' => 'name_to_face', 'label' => 'Name to Face', 'icon' => 'nametoface.svg', 'alt' => 'Name to Face'],
             ['key' => 'nursing', 'label' => 'Nursing', 'icon' => 'nursing_v2.svg', 'alt' => 'Nursing'],
@@ -1339,7 +1353,7 @@ class HomeController extends Controller
             ['key' => 'medicine_reminder', 'label' => 'Reminder', 'icon' => 'need_v2.svg', 'alt' => 'Reminder'],
             ['key' => 'health', 'label' => 'Health', 'icon' => 'sickness_v2.svg', 'alt' => 'Health'],
             ['key' => 'temperature', 'label' => 'Temperature', 'icon' => 'temperature_v2.svg', 'alt' => 'Temperature'],
-            ['key' => 'doctor_visit', 'label' => 'Doctor Visit', 'icon' => 'rdv_v2.svg', 'alt' => 'Doctor Visit'],
+            ['key' => 'doctor_visit', 'label' => 'GP visit', 'icon' => 'rdv_v2.svg', 'alt' => 'GP visit'],
             ['key' => 'height', 'label' => 'Height', 'icon' => 'height_v2.svg', 'alt' => 'Height'],
             ['key' => 'weight', 'label' => 'Weight', 'icon' => 'scale_v2.svg', 'alt' => 'Weight'],
             ['key' => 'head_size', 'label' => 'Head Size', 'icon' => 'headsize_v2.svg', 'alt' => 'Head Size'],
@@ -1349,16 +1363,12 @@ class HomeController extends Controller
 
     private function resolveEnabledActions(int $nurseryId, int $userId, ?int $roomId, array $defaultKeys): array
     {
-        $row = HomeCustomization::where('nursery_id', $nurseryId)
-            ->where('user_id', $userId)
-            ->where('room_id', $roomId)
-            ->first();
-
-        $enabled = $row?->enabled_actions;
-        if (!is_array($enabled) || empty($enabled)) {
+        $enabled = HomeCustomization::enabledActionsFor($nurseryId, $userId, $roomId);
+        if ($enabled === null) {
             return $defaultKeys;
         }
 
+        // An empty list is a real choice: every quick action switched off.
         return array_values(array_intersect($defaultKeys, $enabled));
     }
 
@@ -1418,9 +1428,14 @@ class HomeController extends Controller
         $reminderItems = $reminderItems instanceof \Illuminate\Support\Collection ? $reminderItems : collect($reminderItems);
         $selectedRoom = $selectedRoomId ? $rooms->firstWhere('id', $selectedRoomId) : null;
 
-        $staffCount = $selectedRoom
-            ? $selectedRoom->staff()->where('role', 'staff')->count()
-            : User::where('nursery_id', $nursery->id)->where('role', 'staff')->count();
+        // Section 5: the ratio counts staff who are signed in now (Staff Sign In / Out), so it
+        // updates by itself as staff arrive and leave.
+        $signedInStaffIds = \App\Support\StaffRatio::signedInStaffIds($nursery, $selectedDate);
+        $staffCount = ($selectedRoom
+            ? $selectedRoom->staff()->where('role', 'staff')
+            : User::where('nursery_id', $nursery->id)->where('role', 'staff'))
+            ->whereIn('users.id', $signedInStaffIds->all() ?: [0])
+            ->count();
         $childrenCount = $children->count();
         $signedInChildIds = $this->resolveSignedInChildIds(
             $nursery->id,
@@ -1432,15 +1447,13 @@ class HomeController extends Controller
         $roomsCount = $rooms->count();
         $sleepingCount = count($activeSleepsByChildId);
         $activityUpdateCount = $this->extractTimelineItems($feedItems)->count();
-        $ratioValue = $staffCount > 0 ? $childrenCount / $staffCount : null;
-        $ratioLabel = $ratioValue !== null ? '1:' . rtrim(rtrim(number_format($ratioValue, 1), '0'), '.') : 'No staff';
-        $allowedRatio = null;
-
-        if ($selectedRoom && (int) $selectedRoom->ratio_teachers > 0 && (int) $selectedRoom->ratio_children > 0) {
-            $allowedRatio = (int) $selectedRoom->ratio_children / max((int) $selectedRoom->ratio_teachers, 1);
-        }
-
-        $ratioGood = $ratioValue !== null && ($allowedRatio === null || $ratioValue <= $allowedRatio);
+        // Same check as Rooms Overview (App\Support\StaffRatio).
+        $ratio = \App\Support\StaffRatio::check(
+            $presentChildrenCount,
+            $staffCount,
+            \App\Support\StaffRatio::allowedFor($selectedRoom),
+            $selectedRoom?->name
+        );
         $pickupCount = Sign::with('children')
             ->where('nursery_id', $nursery->id)
             ->where('sign_type', 'sign_out')
@@ -1466,9 +1479,11 @@ class HomeController extends Controller
             'absent_children_count' => max($childrenCount - $presentChildrenCount, 0),
             'rooms_count' => $roomsCount,
             'staff_count' => $staffCount,
-            'ratio_label' => $ratioLabel,
-            'ratio_status' => $ratioGood ? 'Good' : 'Review',
-            'ratio_status_tone' => $ratioGood ? 'good' : 'warning',
+            'ratio_label' => $ratio['label'],
+            'ratio_status' => $ratio['status'],
+            'ratio_status_tone' => $ratio['tone'],
+            // Section 5: the red banner on the dashboard ("No staff in Room 1").
+            'ratio_problem' => $ratio['problem'],
             'alert_reminder_count' => $alertReminderCount,
             'sleeping_count' => $sleepingCount,
             'activity_update_count' => $activityUpdateCount,
@@ -1714,7 +1729,7 @@ class HomeController extends Controller
                     $items->push($this->phaseFourReminderItem(
                         $field . '-' . $member->id,
                         $title,
-                        $member->name . ' expires on ' . $expiryDate->format('d M Y') . '.',
+                        $member->name . ' expires on ' . $expiryDate->format('d/m/Y') . '.',
                         $date,
                         $staffLink,
                         $expiryDate->lt($date) ? 'danger' : 'warning'
@@ -2207,10 +2222,7 @@ class HomeController extends Controller
 
     private function deletePublicUpload(string $path): void
     {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        $this->deleteUpload($path);
     }
 
     private function resolveNursery($user)

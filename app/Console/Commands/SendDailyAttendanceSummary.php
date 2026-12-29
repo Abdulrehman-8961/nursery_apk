@@ -10,6 +10,7 @@ use App\Services\AttendanceReportService;
 use App\Services\SmsService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class SendDailyAttendanceSummary extends Command
@@ -41,8 +42,19 @@ class SendDailyAttendanceSummary extends Command
             $this->info('Nursery #' . $nursery->id . ': ' . $nursery->name);
             $children = Child::where('nursery_id', $nursery->id)->orderBy('name')->get();
 
+            // Daily email only for children who were signed out that day (client request, 2 Dec 2026):
+            // absent / not attending -> no email.
+            $signedOutIds = DB::table('sign_child')
+                ->join('signs', 'signs.id', '=', 'sign_child.sign_id')
+                ->where('signs.nursery_id', $nursery->id)
+                ->where('signs.sign_type', 'sign_out')
+                ->whereBetween('signs.signed_at', [$startDate->copy()->startOfDay()->toDateTimeString(), $endDate->copy()->endOfDay()->toDateTimeString()])
+                ->pluck('sign_child.child_id')
+                ->map(fn ($id) => (int) $id)
+                ->flip();
+
             foreach ($children as $child) {
-                if ($sendEmail) {
+                if ($sendEmail && $signedOutIds->has($child->id)) {
                     $this->dispatchEmail($nursery, $child, $startDate, $endDate);
                 }
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Uploads;
+use App\Support\HandlesUploads;
 use App\Models\Child;
 use App\Models\Room;
 use App\Models\Solid;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class SolidController extends Controller
 {
+    use HandlesUploads;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -62,15 +66,15 @@ class SolidController extends Controller
 
         $startAt = null;
         if (!empty($validated['solid_date']) || !empty($validated['solid_start_time'])) {
-            $datePart = $validated['solid_date'] ?? now()->toDateString();
-            $timePart = $validated['solid_start_time'] ?? now()->format('H:i');
+            $datePart = $validated['solid_date'] ?? now($nursery->timezone ?: config('app.timezone'))->toDateString();
+            $timePart = $validated['solid_start_time'] ?? now($nursery->timezone ?: config('app.timezone'))->format('H:i');
             $startAt = Carbon::createFromFormat('Y-m-d H:i', "{$datePart} {$timePart}");
         }
 
         $endAt = null;
-        if (!empty($validated['solid_date']) || !empty($validated['solid_end_time'])) {
-            $datePart = $validated['solid_date'] ?? now()->toDateString();
-            $timePart = $validated['solid_end_time'] ?? now()->format('H:i');
+        if (!empty($validated['solid_end_time'])) {
+            $datePart = $validated['solid_date'] ?? now($nursery->timezone ?: config('app.timezone'))->toDateString();
+            $timePart = $validated['solid_end_time'];
             $endAt = Carbon::createFromFormat('Y-m-d H:i', "{$datePart} {$timePart}");
         }
 
@@ -183,22 +187,22 @@ class SolidController extends Controller
 
         $startAt = null;
         if (!empty($validated['solid_date']) || !empty($validated['solid_start_time'])) {
-            $datePart = $validated['solid_date'] ?? now()->toDateString();
-            $timePart = $validated['solid_start_time'] ?? now()->format('H:i');
+            $datePart = $validated['solid_date'] ?? now($nursery->timezone ?: config('app.timezone'))->toDateString();
+            $timePart = $validated['solid_start_time'] ?? now($nursery->timezone ?: config('app.timezone'))->format('H:i');
             $startAt = Carbon::createFromFormat('Y-m-d H:i', "{$datePart} {$timePart}");
         }
 
         $endAt = null;
-        if (!empty($validated['solid_date']) || !empty($validated['solid_end_time'])) {
-            $datePart = $validated['solid_date'] ?? now()->toDateString();
-            $timePart = $validated['solid_end_time'] ?? now()->format('H:i');
+        if (!empty($validated['solid_end_time'])) {
+            $datePart = $validated['solid_date'] ?? now($nursery->timezone ?: config('app.timezone'))->toDateString();
+            $timePart = $validated['solid_end_time'];
             $endAt = Carbon::createFromFormat('Y-m-d H:i', "{$datePart} {$timePart}");
         }
 
         $duration = (int) ($validated['solid_duration_hours'] ?? 0) * 60 + (int) ($validated['solid_duration_minutes'] ?? 0);
 
         $imagePaths = $solid->image_paths ?? [];
-        $removeImages = $request->input('remove_solid_images', []);
+        $removeImages = $this->removableUploads($imagePaths, $request->input('remove_solid_images', []));
         if (!empty($removeImages)) {
             $imagePaths = array_values(array_filter($imagePaths, function ($path) use ($removeImages) {
                 return !in_array($path, $removeImages, true);
@@ -322,21 +326,7 @@ class SolidController extends Controller
 
     private function storeUpload($file, string $folder): string
     {
-        $destination = public_path('uploads/' . $folder);
-        if (!is_dir($destination)) {
-            mkdir($destination, 0755, true);
-        }
-        $filename = uniqid('solid_', true) . '.' . $file->getClientOriginalExtension();
-        $file->move($destination, $filename);
-        return 'uploads/' . $folder . '/' . $filename;
-    }
-
-    private function deleteUpload(string $path): void
-    {
-        $fullPath = public_path($path);
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+        return Uploads::store($file, $folder);
     }
 
     private function resolveNursery($user)

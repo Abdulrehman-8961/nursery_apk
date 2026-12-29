@@ -14,6 +14,8 @@ class DemoNurserySeeder extends Seeder
 {
     public function run(): void
     {
+        SeederGuard::forbidOnProduction(self::class);
+
         $nurseryId = 3;
         $nursery = Nursery::find($nurseryId);
         if (!$nursery) {

@@ -31,6 +31,11 @@
             <input type="text" name="about_child_details[funding_information]" class="form-control" value="{{ data_get($aboutChild, 'funding_information') }}" placeholder="e.g. 30 hours / term reference">
         </div>
         <div class="col-md-6">
+            <label class="form-label">Funded hours per week</label>
+            <input type="number" step="0.5" min="0" max="60" name="about_child_details[funded_hours_per_week]" class="form-control" value="{{ data_get($aboutChild, 'funded_hours_per_week') }}" placeholder="e.g. 15 or 30">
+            <div class="field-hint">Taken off this child's invoices (Parent Fees).</div>
+        </div>
+        <div class="col-md-6">
             <label class="form-label">Who will usually collect the child?</label>
             <input type="text" name="about_child_details[usual_collector]" class="form-control"
                 value="{{ data_get($aboutChild, 'usual_collector') }}">
