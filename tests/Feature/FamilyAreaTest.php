@@ -157,6 +157,22 @@ class FamilyAreaTest extends TestCase
         $this->assertSame(['12:00 PM', '10:30 AM', '9:00 AM'], array_column($feed, 'time'));
     }
 
+    public function test_photo_pages_handle_photos_that_cannot_be_loaded(): void
+    {
+        $parent = $this->makeParent();
+        $this->log(Message::class, ['body' => 'Look!', 'image_paths' => ['uploads/message-images/gone.png']], [$this->child->id]);
+
+        foreach (['family.photos', 'family.home'] as $route) {
+            $html = $this->actingAs($parent)->get(route($route, ['child' => $this->child->id]))
+                ->assertOk()
+                ->assertSee('data-lightbox', false)
+                ->assertSee('Photo unavailable')
+                ->getContent();
+            // The guard must be listening before the first photo can fail.
+            $this->assertLessThan(strpos($html, '<body'), strpos($html, 'data-photo-guard'));
+        }
+    }
+
     public function test_parents_cannot_open_staff_pages(): void
     {
         $parent = $this->makeParent();

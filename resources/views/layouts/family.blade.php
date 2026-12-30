@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{{ asset('public/vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ asset('public/vendor/lightbox2/css/lightbox.min.css') }}">
     <link rel="stylesheet" href="{{ asset('public/css/family.css') }}?v={{ @filemtime(public_path('css/family.css')) }}">
+    @include('partials.photo_guard')
 </head>
 @php
     $nursery = $child?->nursery ?? $children->first()?->nursery;

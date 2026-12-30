@@ -19,3 +19,8 @@ yarn-error.log
 
 # Database dumps never go into git or onto the server (security S6).
 *.sql
+
+# Local clutter: deploy zips, client attachments and design screenshots.
+/*.zip
+/ezmarelus-attachments/
+/docs/parent-signup-redesign/

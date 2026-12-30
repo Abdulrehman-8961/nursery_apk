@@ -189,6 +189,9 @@
 .fam-mini-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
 :is(.fam-thumbs, .fam-mini-photos) a { display: block; overflow: hidden; aspect-ratio: 1; border-radius: 10px; background: #ecebe5; }
 :is(.fam-thumbs, .fam-mini-photos) img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A photo whose file cannot be loaded (partials/photo_guard). */
+.photo-missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; aspect-ratio: 1; padding: 0.4rem; border-radius: 10px; background: #ecebe5; color: var(--fam-muted); font-size: 0.75rem; line-height: 1.25; text-align: center; }
+.photo-missing i { font-size: 1.15rem; }
 .fam-gallery { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.65rem; }
 .fam-gallery a { border-radius: var(--fam-radius-sm); }
 .fam-gallery a:hover img { opacity: 0.9; }

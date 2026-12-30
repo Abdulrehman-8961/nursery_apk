@@ -50,6 +50,7 @@
             }, true);
         })();
     </script>
+    @include('partials.photo_guard')
 </head>
 
 <body>
